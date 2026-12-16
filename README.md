@@ -154,11 +154,17 @@ These follow section 6 of the research notes:
 Needs iOS/iPadOS 17 or later. Use the newest Xcode from the App Store: Xcode
 can only install on iOS versions it knows, and the iPhone Duo ships with iOS 27.
 
-1. Open `ShowDeck.swiftpm` in Xcode. It pulls in `ShowKit` from
+1. Open `ShowDeck.xcodeproj` in Xcode. It pulls in `ShowKit` from
    the folder next to it.
 2. Pick your iPhone or iPad as the run destination, set your team under
-   *Signing & Capabilities*, and press Run.
+   the ShowDeck target's *Signing & Capabilities*, and press Run.
 3. Allow Local Network access when iOS asks, or nothing gets through.
+
+To upload to TestFlight, raise *Build* under the target's *General* tab,
+choose *Any iOS Device (arm64)*, then *Product → Archive* and
+*Distribute App*. (The app used to be a `.swiftpm` app playground; App Store
+Connect rejected its builds as made with the iOS 17 SDK, so it is now a
+regular Xcode project.)
 
 Run the engine's tests on a Mac:
 
@@ -180,7 +186,8 @@ ShowKit/                      the engine: no UI, unit-tested
   Codecs/      OSC (and OSC-over-TCP framing), MIDI stream parser and NRPN, text lines, Art-Net
   Transport/   Transport protocol; UDP and TCP on Apple's Network framework
   Drivers/     one per console family, behind ConsoleDriver
-ShowDeck.swiftpm/             the SwiftUI app
+ShowDeck.xcodeproj            the Xcode project for the app
+ShowDeck/                     the SwiftUI app's code and assets
 MA3/                          the grandMA3 plugin that sends names and cues to the app
 ```
 
