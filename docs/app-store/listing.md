@@ -3,11 +3,29 @@
 Copy these into App Store Connect › ShowDeck AVL Control › Distribution.
 Character limits are Apple's; the counts in brackets are this copy's.
 
-## App name (30)
-ShowDeck AVL Control
+## Header and search results
 
-## Subtitle (30)
-Lights and sound on one remote
+What people see in search, and at the top of the product page: the icon,
+the app name, the subtitle, and (in search) the first three screenshots.
+Only the name, subtitle and keywords are searched, so they shouldn't repeat
+each other's words.
+
+### App name (30)
+ShowDeck: Mixer & Light Remote  [30]
+(Change it in App Store Connect › App Information › Name. Was "ShowDeck AVL Control".)
+
+### Subtitle (30)
+Faders, cues & EQ for live AV  [29]
+
+Keep other companies' brand names (X32, grandMA3, …) out of the name and
+subtitle: Apple rejects apps for that. They're fine in the description.
+
+### Search results screenshots
+Search shows the first three iPhone screenshots side by side (portrait), so
+they carry the pitch on their own:
+1. "Lights and sound. One remote." Desk with mixer and lighting panes.
+2. "Drag the EQ. See the compressor." The compressor or EQ curve.
+3. "Every key on your console." The lighting key panel.
 
 ## Promotional text (170)
 Run the mixer and the lighting console from one iPhone or iPad. Faders, mutes, cues, EQ and compression, with demo consoles built in so you can try it with no gear.
@@ -52,7 +70,12 @@ ShowDeck needs your device and the consoles to be on the same network. It works 
 All product names and trademarks belong to their owners. ShowDeck is not affiliated with or endorsed by Behringer, Midas, Allen & Heath, Yamaha, MA Lighting, ETC or ChamSys.
 
 ## Keywords (100, comma separated, no spaces)
-mixer,lighting,remote,dmx,artnet,osc,x32,wing,dlive,sq,qu,yamaha,grandma3,eos,magicq,fader,live,av
+lighting,dmx,artnet,osc,x32,m32,wing,dlive,avantis,sq,qu,yamaha,grandma3,eos,magicq,console,stage,church
+
+Words already in the name or subtitle (mixer, light, remote, faders, cues,
+EQ, live, AV) are searched anyway, so they're left out here. Console names
+are here because they're what people search for; if review objects, swap
+them for: sound,audio,stage,theatre,event,show,band,venue
 
 ## What's New (for version updates)
 First release.
