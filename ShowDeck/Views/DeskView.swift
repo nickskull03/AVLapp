@@ -359,6 +359,10 @@ struct DeviceSurface: View {
                         ForEach(device.groups) { Text($0.title).tag($0.id) }
                     }
                     .pickerStyle(.menu)
+                    // Keep "Channels" on one line on narrow screens; the badge gives way first.
+                    .lineLimit(1)
+                    .fixedSize()
+                    .layoutPriority(1)
                 }
                 Spacer(minLength: 0)
                 LinkBadge(state: device.state, isSynced: device.isSynced)
