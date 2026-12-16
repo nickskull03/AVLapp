@@ -70,7 +70,7 @@ ShowDeck needs your device and the consoles to be on the same network. It works 
 All product names and trademarks belong to their owners. ShowDeck is not affiliated with or endorsed by Behringer, Midas, Allen & Heath, Yamaha, MA Lighting, ETC or ChamSys.
 
 ## Keywords (100, comma separated, no spaces)
-lighting,dmx,artnet,osc,x32,m32,wing,dlive,avantis,sq,qu,yamaha,grandma3,eos,magicq,console,stage,church
+lighting,dmx,artnet,osc,x32,m32,wing,dlive,avantis,sq,qu,yamaha,grandma3,eos,magicq,console,stage
 
 Words already in the name or subtitle (mixer, light, remote, faders, cues,
 EQ, live, AV) are searched anyway, so they're left out here. Console names
