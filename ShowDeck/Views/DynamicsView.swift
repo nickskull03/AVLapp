@@ -115,6 +115,13 @@ struct DynamicsView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(layout.kind == .gate ? "Gate curve" : "Compressor curve")
             .accessibilityValue(summary)
+            .overlay(alignment: .trailing) {
+                // How much it's turning down right now, like the GR meter on a desk.
+                ReductionMeter(meter: device.meterState(stripID), reduction: reduction(for:))
+                    .frame(width: 14)
+                    .padding(.vertical, 10)
+                    .padding(.trailing, 8)
+            }
 
             Text(layout.kind == .gate
                  ? "Drag the dot on the curve for the threshold, and the low one for how far the gate turns down."
@@ -157,6 +164,16 @@ struct DynamicsView: View {
             parts.append(String(format: "Range %.0f dB", range))
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// dB of gain reduction for a meter reading: 0 when nothing's happening.
+    private func reduction(for reading: MeterReading) -> Double {
+        guard isOn, let position = reading.input, position > 0 else { return 0 }
+        let input = position * 60 - 60
+        switch layout.kind {
+        case .compressor: return min(0, output(input) - makeup - input)
+        case .gate: return input < threshold ? -range : 0
+        }
     }
 
     private var liveInput: Double? {
@@ -323,11 +340,37 @@ private struct MeterDot: View {
     }
 }
 
+/// Gain reduction as a bar that grows down from the top, orange, up to 24 dB.
+private struct ReductionMeter: View {
+    let meter: MeterState
+    let reduction: (MeterReading) -> Double
+
+    var body: some View {
+        let db = -reduction(meter.reading)
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Capsule().fill(Color.white.opacity(0.1))
+                Capsule()
+                    .fill(Color.orange)
+                    .frame(height: geo.size.height * min(1, db / 24))
+                    .animation(.linear(duration: 0.08), value: db)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Text("GR").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5)).offset(y: 12)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// A setting as a knob: drag up or right to turn it up. The value is under it.
 struct KnobView: View {
     let device: Device
     let control: ControlDescriptor
     let spec: ParameterSpec
+    var size: CGFloat = 58
+    /// A shorter name than the control's own, if it has one.
+    var title: String? = nil
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var start: Double?
@@ -340,23 +383,23 @@ struct KnobView: View {
             ZStack {
                 Circle()
                     .trim(from: 0, to: Self.sweep / 360)
-                    .stroke(Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: size > 70 ? 7 : 5, lineCap: .round))
                     .rotationEffect(.degrees(135))
                 Circle()
                     .trim(from: 0, to: Self.sweep / 360 * position)
-                    .stroke(start != nil ? Color.yellow : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(start != nil ? Color.yellow : Color.accentColor, style: StrokeStyle(lineWidth: size > 70 ? 7 : 5, lineCap: .round))
                     .rotationEffect(.degrees(135))
                 Circle()
                     .fill(Color(white: 0.22))
-                    .padding(9)
+                    .padding(size * 0.155)
                     .shadow(radius: start != nil ? 1 : 3, y: start != nil ? 0 : 2)
                 Capsule()
                     .fill(Color.white)
-                    .frame(width: 3, height: 11)
-                    .offset(y: -12)
+                    .frame(width: 3, height: size * 0.19)
+                    .offset(y: -size * 0.21)
                     .rotationEffect(.degrees(-135 + Self.sweep * position))
             }
-            .frame(width: 58, height: 58)
+            .frame(width: size, height: size)
             .scaleEffect(start != nil ? 0.95 : 1)
             .contentShape(Circle())
             .gesture(
@@ -376,7 +419,7 @@ struct KnobView: View {
                         device.touch(control.id, false)
                     }
             )
-            Text(control.label)
+            Text(title ?? control.label)
                 .font(.caption2.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

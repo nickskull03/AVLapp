@@ -56,12 +56,31 @@ demo consoles** adds both. Nothing to set up and nothing goes on the network.
   and blackout, and the key panel. Go steps through cues, Off stops, Flash
   holds, and the command line takes `Fader 2 At 50`, `Go` and `Off`.
 
+### Processing, drawn
+
+Tap a strip's name and its processing is laid out like a channel strip on a
+desk, not a list of sliders:
+
+- **Signal path** at the top: one tile per section (Input, Filters, Gate,
+  Compressor, EQ, Pan and sends), lit green when it's on. Tap one to jump to it.
+- **Input:** a big gain knob beside the input meter, and lit buttons for
+  phase and 48 V (which asks first).
+- **Filters:** low-cut and high-cut drawn as a curve; drag a corner to move it.
+  Slopes are menus under it.
+- **EQ:** the curve, then band buttons; pick a band and its type, frequency,
+  gain and width are knobs.
+- **Pan and sends:** a pan bar that fills from the centre (double-tap to
+  centre) and a row of small faders, one per send.
+- Anything else adjustable is a knob, on/off settings are buttons that light
+  up, and settings with a few options are menus.
+
 ### Compressor and gate
 
 A strip's compressor and gate are drawn as a curve (signal in across, out
 up) with the live signal riding on it: drag the dot on the curve for the
 threshold, the end of the curve for the ratio, or the low dot for the gate's
-range. Attack, hold, release, knee, make-up and mix are knobs: drag up or
+range. An orange meter on the right shows how much it's turning down right
+now. Attack, hold, release, knee, make-up and mix are knobs: drag up or
 right to turn them up. Other settings (mode, detector) stay in the list.
 This works for every mixer whose compressor or gate the app reads.
 

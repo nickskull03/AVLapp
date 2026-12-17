@@ -9,8 +9,8 @@ struct EQGraphView: View {
     let layout: EQLayout
     /// The section's controls, for each band control's range and options.
     let controls: [ControlDescriptor]
-
-    @State private var selected: Int?
+    /// The band being edited, shared with the band editor under the curve.
+    @Binding var selected: Int?
     @State private var dragging = false
     @State private var pinchStart: Double?
 

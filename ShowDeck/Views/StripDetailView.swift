@@ -56,8 +56,32 @@ struct StripDetailView: View {
         (strip.buttons + strip.lowerButtons).filter { if case .momentary = $0.kind { return true } else { return false } }
     }
 
+    /// Sections drawn as graphs, knobs and buttons; cue tools and commands stay as a list.
+    private func isDrawn(_ section: ControlSection) -> Bool {
+        section.id != "cues" && !section.controls.contains { control in
+            switch control.kind {
+            case .trigger, .command, .number, .momentary: return true
+            default: return false
+            }
+        }
+    }
+
+    private var processing: [ControlSection] { strip.sections.filter(isDrawn) }
+
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
+            if processing.count > 1 {
+                Section {
+                    ProcessingChainView(device: device, sections: processing) { id in
+                        withAnimation { proxy.scrollTo(id, anchor: .top) }
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                } header: {
+                    Text("Signal path")
+                }
+            }
+
             Section("Name and colour") {
                 TextField(strip.defaultName, text: Binding(
                     get: { custom.name ?? "" },
@@ -101,24 +125,20 @@ struct StripDetailView: View {
 
             ForEach(strip.sections) { section in
                 Section {
-                    if let eq = section.eq, !eq.bands.isEmpty {
-                        EQGraphView(device: device, layout: eq, controls: section.controls)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                    }
-                    let dynamics = section.eq == nil ? DynamicsLayout(section: section) : nil
-                    if let dynamics {
-                        DynamicsView(device: device, stripID: strip.id, layout: dynamics, controls: section.controls)
-                            .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
-                    }
-                    // What the graph and knobs don't cover (mode, detector, …) stays in the list.
-                    ForEach(section.controls.filter { dynamics?.handled.contains($0.id) != true }) { control in
-                        ControlRow(device: device, control: control)
+                    if isDrawn(section) {
+                        ProcessingSectionView(device: device, strip: strip, section: section)
+                            .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                    } else {
+                        ForEach(section.controls) { control in
+                            ControlRow(device: device, control: control)
+                        }
                     }
                 } header: {
                     Text(section.title)
                 } footer: {
                     if let note = section.note { Text(note) }
                 }
+                .id(section.id)
             }
 
             if let note = device.traits.note {
@@ -126,6 +146,7 @@ struct StripDetailView: View {
                     Text(note).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+        }
         }
         .navigationTitle(device.displayName(of: strip))
         .navigationBarTitleDisplayMode(.inline)
