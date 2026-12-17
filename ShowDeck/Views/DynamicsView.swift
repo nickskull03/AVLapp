@@ -10,6 +10,8 @@ struct DynamicsView: View {
     let stripID: String
     let layout: DynamicsLayout
     let controls: [ControlDescriptor]
+    /// Called when a handle is grabbed, so the knobs below follow this section.
+    var onGrab: () -> Void = {}
 
     @State private var dragging: Handle?
 
@@ -124,27 +126,14 @@ struct DynamicsView: View {
             }
 
             Text(layout.kind == .gate
-                 ? "Drag the dot on the curve for the threshold, and the low one for how far the gate turns down."
-                 : "Drag the dot on the curve for the threshold, and the end of the curve up or down for the ratio.")
+                 ? "Touch and hold a dot, then drag: the one on the curve for the threshold, the low one for how far the gate turns down."
+                 : "Touch and hold a dot, then drag: the one on the curve for the threshold, the end of the curve up or down for the ratio.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            let knobs = layout.knobs.compactMap { control($0) }
-            if !knobs.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], spacing: 12) {
-                    ForEach(knobs) { knob in
-                        switch knob.kind {
-                        case .parameter(let spec):
-                            KnobView(device: device, control: knob, spec: spec)
-                        default:
-                            ControlRow(device: device, control: knob)
-                        }
-                    }
-                }
-                .disabled(!device.isLive)
-            }
+            // Attack, release and the rest are knobs in the panel at the bottom.
             if let ratio = control(layout.ratio), case .choice = ratio.kind {
-                ControlRow(device: device, control: ratio)
+                ChoiceChip(device: device, control: ratio).frame(maxWidth: 220)
             }
         }
     }
@@ -253,14 +242,14 @@ struct DynamicsView: View {
     // MARK: Dragging
 
     private func drag(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { drag in
+        HoldDrag.gesture(onChanged: { drag in
                 guard size.width > 0, size.height > 0 else { return }
                 if dragging == nil {
                     dragging = handles.min { a, b in
                         distance(position(of: a, size), drag.startLocation) < distance(position(of: b, size), drag.startLocation)
                     }
                     if let id = controlID(for: dragging) { device.touch(id, true) }
+                    onGrab()
                 }
                 let span = -lowest
                 let inputDB = lowest + Double(drag.location.x / size.width) * span
@@ -278,11 +267,10 @@ struct DynamicsView: View {
                 case nil:
                     break
                 }
-            }
-            .onEnded { _ in
+            }, onEnded: {
                 if let id = controlID(for: dragging) { device.touch(id, false) }
                 dragging = nil
-            }
+            })
     }
 
     private func controlID(for handle: Handle?) -> ControlID? {
@@ -403,21 +391,19 @@ struct KnobView: View {
             .scaleEffect(start != nil ? 0.95 : 1)
             .contentShape(Circle())
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { drag in
+                HoldDrag.gesture(onChanged: { drag in
                         guard isEnabled else { return }
                         if start == nil {
                             start = position
                             device.touch(control.id, true)
                         }
-                        let delta = Double(-drag.translation.height / 160 + drag.translation.width / 320)
+                        let delta = Double(-drag.translation.height / 240 + drag.translation.width / 480)
                         device.setLevel(control.id, min(1, max(0, (start ?? 0) + delta)))
-                    }
-                    .onEnded { _ in
+                    }, onEnded: {
                         guard start != nil else { return }
                         start = nil
                         device.touch(control.id, false)
-                    }
+                    })
             )
             Text(title ?? control.label)
                 .font(.caption2.weight(.semibold))

@@ -59,8 +59,10 @@ struct DeskView: View {
     @AppStorage("desk.layout") private var layout = DeskLayout.auto
     @AppStorage("desk.top") private var firstID = ""
     @AppStorage("desk.bottom") private var secondID = ""
-    /// The strip group chosen on each device, kept here so it survives layout changes.
-    @State private var groups: [UUID: String] = [:]
+    /// The strip group (page) chosen in each pane for each device, kept here so
+    /// it survives layout changes. Keyed by pane and device, so two panes can
+    /// show different pages of the same mixer.
+    @State private var groups: [String: String] = [:]
 
     enum Arrangement { case single, sideBySide, stacked }
 
@@ -102,18 +104,18 @@ struct DeskView: View {
                 GeometryReader { geo in
                     switch arrangement(geo.size, sources: visible.count + (show.layer.isEmpty ? 0 : 1)) {
                     case .single:
-                        pane($firstID, .lighting)
+                        pane($firstID, .lighting, key: "first")
                     case .sideBySide:
                         HStack(spacing: 0) {
-                            pane($firstID, .lighting)
+                            pane($firstID, .lighting, key: "first")
                             Divider()
-                            pane($secondID, .audio)
+                            pane($secondID, .audio, key: "second", visible: visible)
                         }
                     case .stacked:
                         VStack(spacing: 0) {
-                            pane($firstID, .lighting)
+                            pane($firstID, .lighting, key: "first")
                             Divider()
-                            pane($secondID, .audio)
+                            pane($secondID, .audio, key: "second", visible: visible)
                         }
                     }
                 }
@@ -130,8 +132,13 @@ struct DeskView: View {
         }
     }
 
-    private func pane(_ selection: Binding<String>, _ preferred: Domain) -> some View {
-        DevicePane(selection: selection, preferred: preferred, mode: mode, groups: $groups)
+    private func pane(_ selection: Binding<String>, _ preferred: Domain, key: String, visible: [Device] = []) -> some View {
+        // The second pane on the same mixer as the first starts on its next page.
+        let first = DevicePane.source(for: firstID, preferred: .lighting, in: visible)
+        let second = DevicePane.source(for: secondID, preferred: .audio, in: visible)
+        let samePlace = key == "second" && first != nil && first == second
+        return DevicePane(selection: selection, preferred: preferred, mode: mode, paneKey: key,
+                          defaultGroupIndex: samePlace ? 1 : 0, groups: $groups)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
@@ -142,11 +149,17 @@ struct DevicePane: View {
     @Binding var selection: String
     var preferred: Domain
     var mode: AppMode
-    @Binding var groups: [UUID: String]
+    /// Which pane this is ("first", "second"), so each keeps its own page.
+    var paneKey: String
+    /// The page to show until one is picked.
+    var defaultGroupIndex: Int = 0
+    @Binding var groups: [String: String]
 
     private var visible: [Device] { show.devices.filter { mode.allows($0.kind.domain) } }
 
-    private var source: PaneSource? {
+    private var source: PaneSource? { Self.source(for: selection, preferred: preferred, in: visible) }
+
+    static func source(for selection: String, preferred: Domain, in visible: [Device]) -> PaneSource? {
         if PaneSource(tag: selection) == .layer { return .layer }
         let device = visible.first { $0.id.uuidString == selection }
             ?? visible.first { $0.kind.domain == preferred }
@@ -181,11 +194,12 @@ struct DevicePane: View {
                 LayerSurface(mode: mode)
             case .device(let id)?:
                 if let device = show.device(id) {
+                    let key = "\(paneKey)|\(device.id.uuidString)"
                     DeviceSurface(device: device, groupID: Binding(
-                        get: { groups[device.id] ?? "" },
-                        set: { groups[device.id] = $0 }
+                        get: { groups[key] ?? device.groups[safe: defaultGroupIndex]?.id ?? "" },
+                        set: { groups[key] = $0 }
                     ))
-                    .id(device.id)
+                    .id(key)
                 }
             case nil:
                 EmptyView()

@@ -47,6 +47,8 @@ struct StripDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let device: Device
     let strip: Strip
+    /// What the knob panel at the bottom is adjusting.
+    @State private var focus: ProcessingFocus?
 
     private var custom: StripCustomization { device.customization(strip.id) }
 
@@ -73,7 +75,8 @@ struct StripDetailView: View {
         Form {
             if processing.count > 1 {
                 Section {
-                    ProcessingChainView(device: device, sections: processing) { id in
+                    ProcessingChainView(device: device, sections: processing, focused: focus?.section) { id in
+                        focus = ProcessingFocus(section: id, band: nil)
                         withAnimation { proxy.scrollTo(id, anchor: .top) }
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
@@ -126,7 +129,7 @@ struct StripDetailView: View {
             ForEach(strip.sections) { section in
                 Section {
                     if isDrawn(section) {
-                        ProcessingSectionView(device: device, strip: strip, section: section)
+                        ProcessingSectionView(device: device, strip: strip, section: section, focus: $focus)
                             .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                     } else {
                         ForEach(section.controls) { control in
@@ -147,6 +150,13 @@ struct StripDetailView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if let focus, let section = processing.first(where: { $0.id == focus.section }) {
+                AdjusterPanel(device: device, strip: strip, section: section, focus: $focus)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: focus?.section)
         }
         .navigationTitle(device.displayName(of: strip))
         .navigationBarTitleDisplayMode(.inline)

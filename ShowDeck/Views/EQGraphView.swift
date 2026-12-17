@@ -89,6 +89,10 @@ struct EQGraphView: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(drag(size, bands: bands))
+                // A tap picks a band, so the knobs below follow it.
+                .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                    if let i = nearestBand(to: tap.location, size, bands: bands) { selected = i }
+                })
                 .simultaneousGesture(pinch(bands: bands))
             }
             .frame(height: 220)
@@ -102,7 +106,7 @@ struct EQGraphView: View {
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
             } else {
-                Text(isOn ? "Drag a point to move a band; pinch to change its width." : "EQ is off.")
+                Text(isOn ? "Tap a point to pick a band. Touch and hold, then drag to move it; pinch for its width." : "EQ is off.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -183,8 +187,7 @@ struct EQGraphView: View {
     }
 
     private func drag(_ size: CGSize, bands: [BandValues]) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { drag in
+        HoldDrag.gesture(onChanged: { drag in
                 if !dragging {
                     dragging = true
                     selected = nearestBand(to: drag.startLocation, size, bands: bands) ?? selected
@@ -200,11 +203,10 @@ struct EQGraphView: View {
                     let db = (Double(size.height / 2 - drag.location.y) / Double(size.height / 2)) * Self.range
                     device.setLevel(gainID, gainSpec.position(for: db))
                 }
-            }
-            .onEnded { _ in
+            }, onEnded: {
                 if let i = selected { touch(layout.bands[i], false) }
                 dragging = false
-            }
+            })
     }
 
     private func pinch(bands: [BandValues]) -> some Gesture {

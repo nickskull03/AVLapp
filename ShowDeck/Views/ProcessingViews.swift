@@ -3,16 +3,27 @@ import SwiftUI
 
 // MARK: - A whole section, drawn
 
+/// What the knob panel at the bottom is adjusting: a section, and for an EQ, which band.
+struct ProcessingFocus: Equatable {
+    var section: String
+    var band: Int?
+}
+
 /// One processing section of a strip, drawn instead of listed: the EQ as a
-/// curve with a band editor, dynamics as a transfer curve, filters as a
-/// filter curve, pan and sends as a pan bar and small faders. Whatever is
-/// left becomes switch buttons, knobs and option menus.
+/// curve, dynamics as a transfer curve, filters as a filter curve, pan and
+/// sends as a pan bar and small faders, switches as lit buttons. Its knobs
+/// live in the one panel at the bottom, which follows what you pick.
 struct ProcessingSectionView: View {
     let device: Device
     let strip: Strip
     let section: ControlSection
+    @Binding var focus: ProcessingFocus?
 
-    @State private var selectedBand: Int? = 0
+    private var isFocused: Bool { focus?.section == section.id }
+
+    private func focusHere() {
+        if !isFocused { focus = ProcessingFocus(section: section.id, band: focus?.band) }
+    }
 
     var body: some View {
         let eq = section.eq.flatMap { $0.bands.isEmpty ? nil : $0 }
@@ -27,33 +38,147 @@ struct ProcessingSectionView: View {
         if let filters { handled.formUnion(filters.handled) }
         if let mix { handled.formUnion(mix.handled) }
         let rest = section.controls.filter { !handled.contains($0.id) }
+        let knobs = AdjusterPanel.knobs(strip: strip, section: section, band: nil)
+
+        let band = Binding<Int?>(
+            get: { isFocused ? (focus?.band ?? 0) : nil },
+            set: { focus = ProcessingFocus(section: section.id, band: $0) }
+        )
 
         return VStack(alignment: .leading, spacing: 16) {
-            if isInput, let gain = strip.gain, case .parameter(let spec) = gain.kind {
-                InputGainView(device: device, stripID: strip.id, control: gain, spec: spec, hasMeter: strip.hasInputMeter)
+            if isInput && strip.hasInputMeter {
+                InputMeterView(meter: device.meterState(strip.id))
             }
             // Switches first: on/off, phase, 48 V sit above what they switch.
             ControlTiles(device: device, controls: rest)
             if let eq {
-                EQGraphView(device: device, layout: eq, controls: section.controls, selected: $selectedBand)
-                EQBandEditor(device: device, layout: eq, controls: section.controls, selected: $selectedBand)
+                EQGraphView(device: device, layout: eq, controls: section.controls, selected: band)
             }
             if let dynamics {
-                DynamicsView(device: device, stripID: strip.id, layout: dynamics, controls: section.controls)
+                DynamicsView(device: device, stripID: strip.id, layout: dynamics, controls: section.controls, onGrab: focusHere)
             }
             if let filters {
-                FilterGraphView(device: device, layout: filters, controls: section.controls)
+                FilterGraphView(device: device, layout: filters, controls: section.controls, onGrab: focusHere)
             }
             if let mix {
                 MixView(device: device, layout: mix, controls: section.controls)
             }
-            ControlKnobs(device: device, controls: rest)
             ControlChoices(device: device, controls: rest)
+            if eq != nil || !knobs.isEmpty {
+                AdjustButton(device: device, title: eq == nil ? "Adjust" : "Adjust bands",
+                             controls: eq == nil ? knobs.map { $0.0 } : [], isFocused: isFocused, action: focusHere)
+            }
             // Anything else (commands, numbers) as before.
             ForEach(rest.filter(ControlTiles.isOther)) { control in
                 ControlRow(device: device, control: control)
             }
         }
+        .disabled(!device.isLive)
+    }
+}
+
+/// A section's settings in one line, read-only; tap to put them in the knob panel.
+struct AdjustButton: View {
+    let device: Device
+    let title: String
+    let controls: [ControlDescriptor]
+    let isFocused: Bool
+    let action: () -> Void
+
+    private var summary: String {
+        controls.prefix(4).compactMap { control -> String? in
+            guard case .parameter(let spec) = control.kind, let p = device.control(control.id).value?.level else { return nil }
+            return "\(EQBandEditor.shortLabel(control.label)) \(spec.text(at: p))"
+        }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "dial.medium")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isFocused ? "In the panel below" : title).font(.footnote.weight(.semibold))
+                    if !summary.isEmpty {
+                        Text(summary).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isFocused ? "checkmark.circle.fill" : "chevron.down.circle")
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .foregroundStyle(Color.primary)
+            .background(isFocused ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(isFocused ? Color.accentColor : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(PressStyle(cornerRadius: 8))
+    }
+}
+
+/// The one set of knobs, pinned under the strip's settings. It shows whatever
+/// is picked: a section's settings, or an EQ band's type, frequency, gain and width.
+struct AdjusterPanel: View {
+    let device: Device
+    let strip: Strip
+    let section: ControlSection
+    @Binding var focus: ProcessingFocus?
+
+    /// The knobs for a section: its adjustable settings (the strip's gain first
+    /// for the input), or one EQ band's. Sends stay as faders in the section.
+    static func knobs(strip: Strip, section: ControlSection, band: Int?) -> [(ControlDescriptor, ParameterSpec)] {
+        var list: [ControlDescriptor]
+        if let eq = section.eq, !eq.bands.isEmpty {
+            let b = eq.bands[safe: band ?? 0] ?? eq.bands[0]
+            let ids = [b.frequency, b.gain, b.q].compactMap { $0 }
+            list = ids.compactMap { id in section.controls.first { $0.id == id } }
+        } else {
+            let sends = Set(MixLayout(section: section)?.sends ?? [])
+            list = section.controls.filter { !sends.contains($0.id) }
+            if ["input", "preamp"].contains(section.id), let gain = strip.gain { list.insert(gain, at: 0) }
+        }
+        return list.compactMap { control in
+            if case .parameter(let spec) = control.kind { return (control, spec) }
+            return nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(section.title).font(.subheadline.weight(.bold))
+                Spacer()
+                Button {
+                    focus = nil
+                } label: {
+                    Image(systemName: "chevron.down.circle.fill").font(.title3)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Hide the knobs")
+            }
+            if let eq = section.eq, !eq.bands.isEmpty {
+                EQBandEditor(device: device, layout: eq, controls: section.controls, selected: Binding(
+                    get: { focus?.band ?? 0 },
+                    set: { focus = ProcessingFocus(section: section.id, band: $0) }
+                ))
+            } else {
+                let knobs = Self.knobs(strip: strip, section: section, band: nil)
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(knobs.indices, id: \.self) { i in
+                            KnobView(device: device, control: knobs[i].0, spec: knobs[i].1)
+                                .frame(width: 70)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 8)
+        .padding(.bottom, 4)
         .disabled(!device.isLive)
     }
 }
@@ -218,27 +343,17 @@ struct ChoiceChip: View {
 
 // MARK: - Input
 
-/// The preamp: a big gain knob beside the input meter, so you can set gain by eye.
-struct InputGainView: View {
-    let device: Device
-    let stripID: String
-    let control: ControlDescriptor
-    let spec: ParameterSpec
-    let hasMeter: Bool
+/// The input meter, so gain can be set by eye (the gain knob is in the panel).
+struct InputMeterView: View {
+    let meter: MeterState
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            KnobView(device: device, control: control, spec: spec, size: 92)
-            if hasMeter {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Input level").font(.caption.weight(.semibold))
-                    LevelBar(meter: device.meterState(stripID))
-                        .frame(height: 16)
-                    Text("Aim for the peaks to reach the yellow, not the red.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Input level").font(.caption.weight(.semibold))
+            LevelBar(meter: meter).frame(height: 16)
+            Text("Aim for the peaks to reach the yellow, not the red.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -276,6 +391,7 @@ struct FilterGraphView: View {
     let device: Device
     let layout: FilterLayout
     let controls: [ControlDescriptor]
+    var onGrab: () -> Void = {}
 
     @State private var dragging: FilterLayout.Side?
 
@@ -368,7 +484,7 @@ struct FilterGraphView: View {
             let hz = f >= 1000 ? String(format: "%.1f kHz", f / 1000) : String(format: "%.0f Hz", f)
             return isOn(side) ? "\(name) \(hz) · \(Int(slope(side))) dB/oct" : "\(name) off"
         }
-        return parts.isEmpty ? "Drag a corner to move the filter." : parts.joined(separator: "   ")
+        return parts.isEmpty ? "Touch and hold a corner, then drag to move the filter." : parts.joined(separator: "   ")
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
@@ -399,8 +515,7 @@ struct FilterGraphView: View {
     }
 
     private func drag(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { drag in
+        HoldDrag.gesture(onChanged: { drag in
                 guard size.width > 0 else { return }
                 if dragging == nil {
                     // The nearer corner; with only one filter, that one.
@@ -410,15 +525,15 @@ struct FilterGraphView: View {
                         return abs(xa - drag.startLocation.x) < abs(xb - drag.startLocation.x)
                     }
                     if let side = dragging, let id = filter(side)?.frequency { device.touch(id, true) }
+                    onGrab()
                 }
                 guard let side = dragging, let id = filter(side)?.frequency, let spec = spec(id) else { return }
                 let hz = EQMath.frequency(position: Double(drag.location.x / size.width))
                 device.setLevel(id, spec.position(for: hz))
-            }
-            .onEnded { _ in
+            }, onEnded: {
                 if let side = dragging, let id = filter(side)?.frequency { device.touch(id, false) }
                 dragging = nil
-            }
+            })
     }
 }
 
@@ -504,18 +619,16 @@ struct PanBar: View {
                 }
                 .contentShape(Rectangle())
                 .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { drag in
+                    HoldDrag.gesture(onChanged: { drag in
                             guard w > 0 else { return }
                             if !touching { touching = true; device.touch(control.id, true) }
                             var value = min(1, max(0, Double(drag.location.x / w)))
                             if abs(value - centre) < 0.025 { value = centre } // a little detent in the middle
                             device.setLevel(control.id, value)
-                        }
-                        .onEnded { _ in
+                        }, onEnded: {
                             touching = false
                             device.touch(control.id, false)
-                        }
+                        })
                 )
                 .simultaneousGesture(TapGesture(count: 2).onEnded { device.perform(control.id, .level(centre)) })
             }
@@ -577,8 +690,7 @@ struct SendFader: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .contentShape(Rectangle())
                 .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { drag in
+                    HoldDrag.gesture(onChanged: { drag in
                             guard h > 0 else { return }
                             if start == nil {
                                 start = p
@@ -587,11 +699,10 @@ struct SendFader: View {
                             // Relative, like a real fader: the cap doesn't jump to your finger.
                             let value = (start ?? 0) - Double(drag.translation.height / (h - 18))
                             device.setLevel(control.id, min(1, max(0, value)))
-                        }
-                        .onEnded { _ in
+                        }, onEnded: {
                             start = nil
                             device.touch(control.id, false)
-                        }
+                        })
                 )
             }
             .frame(width: 44, height: 140)
@@ -687,6 +798,8 @@ struct EQBandEditor: View {
 struct ProcessingChainView: View {
     let device: Device
     let sections: [ControlSection]
+    /// The section the knob panel is on.
+    var focused: String? = nil
     let jump: (String) -> Void
 
     private func onSwitch(_ section: ControlSection) -> ControlID? {
@@ -725,6 +838,7 @@ struct ProcessingChainView: View {
                         }
                         .frame(width: 78, height: 70)
                         .background(Color.primary.opacity(on == false ? 0.04 : 0.1), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused == section.id ? Color.accentColor : .clear, lineWidth: 2))
                         .opacity(on == false ? 0.6 : 1)
                     }
                     .buttonStyle(PressStyle(cornerRadius: 10))
@@ -736,5 +850,31 @@ struct ProcessingChainView: View {
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+// MARK: - Press and hold, then drag
+
+/// Processing controls sit in scrolling lists. To keep a swipe from moving
+/// them, they only take hold after a short press (with a light tap of
+/// haptic feedback); a finger that moves first scrolls the list instead.
+enum HoldDrag {
+    static let delay = 0.15
+
+    static func gesture(onChanged: @escaping (DragGesture.Value) -> Void,
+                        onEnded: @escaping () -> Void) -> some Gesture {
+        LongPressGesture(minimumDuration: delay, maximumDistance: 10)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { value in
+                switch value {
+                case .second(true, nil):
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                case .second(true, let drag?):
+                    onChanged(drag)
+                default:
+                    break
+                }
+            }
+            .onEnded { _ in onEnded() }
     }
 }

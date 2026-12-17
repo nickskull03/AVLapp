@@ -71,8 +71,16 @@ desk, not a list of sliders:
   gain and width are knobs.
 - **Pan and sends:** a pan bar that fills from the centre (double-tap to
   centre) and a row of small faders, one per send.
-- Anything else adjustable is a knob, on/off settings are buttons that light
-  up, and settings with a few options are menus.
+- **One set of knobs:** a panel pinned at the bottom holds the knobs for
+  whatever you picked: tap a section's **Adjust** button or its tile in the
+  signal path, grab a dot on a curve, or tap an EQ band, and the panel
+  follows. For the EQ it shows the band buttons, the band's type, and its
+  frequency, gain and width.
+- **Touch and hold to grab.** Knobs, curve dots, the pan bar and send faders
+  only move after a short press (you feel a light tap), so swiping through
+  the list scrolls instead of changing things. Knobs also turn more slowly.
+- On/off settings are buttons that light up, and settings with a few
+  options are menus.
 
 ### Compressor and gate
 
@@ -128,7 +136,10 @@ disconnect.
 - **Two, one above the other**.
 
 Each pane's menu chooses what it shows: any device, or the **custom layer**.
-Panes keep their choice when you fold, unfold or rotate.
+Both panes can show the same mixer on different pages (Channels in one,
+Mixes or DCAs in the other): each pane keeps its own page, and the second
+starts on the next page. Panes keep their choice when you fold, unfold or
+rotate.
 
 **Custom layer:** a page of your own, with strips from any devices: mixer
 channels next to lighting sequences and executors. Each strip is labelled
