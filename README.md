@@ -92,6 +92,25 @@ now. Attack, hold, release, knee, make-up and mix are knobs: drag up or
 right to turn them up. Other settings (mode, detector) stay in the list.
 This works for every mixer whose compressor or gate the app reads.
 
+### Routing
+
+The branch button (⎇) in a mixer's header opens its routing, laid out like
+the console's own routing screens so it reads the way the desk does. It
+opens **locked**: tap Unlock to repatch, and every change goes to the
+console at once. The patch is read from the console when a page opens.
+
+| Console | Pages |
+| --- | --- |
+| X32 / M32 | The X32's Routing tabs: Home (input blocks for Record and Play, Aux In, and the Record/Play switch), Out 1-16, Aux Out (plus AES/EBU and Rec Out), P16 Out, Card Out, AES50-A, AES50-B, XLR Out, User In, User Out. Outputs pick a source and a tap point. |
+| Wing | Inputs (each channel and aux's main and alt connection as a source group and number, plus the main/alt switch), then one tab per output group: Local, Aux, AES50 A/B/C, StageConnect, USB, Card, Module, AES/EBU, Recorder. The number list fits the chosen group. |
+| CL / QL | Input Patch (shown, read-only: RCP won't change it), then output patch tabs: Dante Out, Omni Out, Slot Out, Digital / 2TR. |
+| DM7 | Input A/B: which of each channel's two patches it uses. |
+| Demo mixer | Inputs and Outputs, to try it offline. |
+| X Air, TF, DM3, SQ, Qu, dLive | A note explaining why: their remote protocols don't carry the patch (or, for X Air, the paths aren't confirmed yet). |
+
+Long pages get a search field, and long source lists are split into the
+console's groups (Local, AES50-A, MixBus, Ch…) as submenus.
+
 ### Buttons
 
 Buttons push in and light with a yellow outline while pressed, and stay lit

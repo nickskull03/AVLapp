@@ -178,6 +178,24 @@ final class YamahaRCPDriver: ConsoleDriver {
     private var bindings: [ControlID: Binding] = [:]
     /// "path y" -> its control's suffix, e.g. "eq.Band.Freq.0".
     private var suffixByPathAndY: [String: String] = [:]
+    let routing: RoutingLayout
+    /// Routing control -> where it is and what it takes.
+    private let patches: [ControlID: Patch]
+    /// "path x y" -> routing control.
+    private let patchByAddress: [String: ControlID]
+    /// Routing page -> its controls, read when the page opens.
+    private let patchesByPage: [String: [ControlID]]
+    private let routingPacer = QueryPacer()
+
+    /// A patch parameter: a port's source name (CL/QL) or an A/B select (DM7).
+    struct Patch {
+        let path: String
+        let x: Int
+        let y: Int
+        let options: [String]
+        /// Sent as the option's name in quotes; else as its index.
+        let isText: Bool
+    }
 
     init(config: DeviceConfig, transport makeTransport: TransportFactory) {
         variant = config.variant
@@ -196,6 +214,11 @@ final class YamahaRCPDriver: ConsoleDriver {
         }
         self.stripByAddress = stripByAddress
         self.addressByStrip = addressByStrip
+        let built = Self.routing(for: config.variant)
+        routing = built.layout
+        patches = built.patches
+        patchByAddress = Dictionary(uniqueKeysWithValues: built.patches.map { ("\($0.value.path) \($0.value.x) \($0.value.y)", $0.key) })
+        patchesByPage = built.pages
         groups = Self.buildGroups(kinds: kinds, processing: [:])
 
         switch config.variant {
@@ -292,6 +315,7 @@ final class YamahaRCPDriver: ConsoleDriver {
     func stop() {
         pacer.stop()
         discovery.stop()
+        routingPacer.stop()
         keepalive.stop()
         meterRenewal.stop()
         transport.close()
@@ -304,6 +328,11 @@ final class YamahaRCPDriver: ConsoleDriver {
             case "tf", "dm3": line("ssrecall_ex scene_a \(scene)")
             default: break
             }
+            return
+        }
+        if let patch = patches[id] {
+            guard case .number(let i) = value, patch.options.indices.contains(i) else { return }
+            line("set \(patch.path) \(patch.x) \(patch.y) \(patch.isText ? "\"\(patch.options[i])\"" : "\(i)")")
             return
         }
         let parts = id.rawValue.split(separator: ".")
@@ -323,6 +352,71 @@ final class YamahaRCPDriver: ConsoleDriver {
             line("set MIXER:Current/\(path)/Fader/On \(x) 0 \(muted ? 0 : 1)")
         default:
             break
+        }
+    }
+
+    func routingOpened(_ pageID: String) {
+        let queries = (patchesByPage[pageID] ?? []).compactMap { patches[$0] }.map { Data("get \($0.path) \($0.x) \($0.y)\n".utf8) }
+        routingPacer.run(queries, send: { [weak self] in self?.transport.send($0) }, done: {})
+    }
+
+    // MARK: Routing
+
+    /// What a CL/QL output port can play. The console has more (insert and
+    /// cascade outs); a port patched to one of those shows its name, read-only.
+    static let clOutputSources: [String] = ["NONE"] + (1...24).map { "MIX\($0)" } + (1...8).map { "MTRX\($0)" }
+        + ["ST L", "ST R", "MONO(C)", "MONI L", "MONI R", "MONI C", "CUE L", "CUE R"] + (1...72).map { "DIR CH\($0)" }
+    /// Where a CL/QL channel's input can come from (reported only).
+    static let clInputSources: [String] = ["NONE"] + (1...64).map { "DANTE\($0)" } + (1...32).map { "OMNI\($0)" }
+        + (1...2).flatMap { slot in (1...16).map { "SLOT\(slot) \($0)" } }
+
+    /// The routing pages for each console family, after its own I/O screens.
+    static func routing(for variant: String) -> (layout: RoutingLayout, patches: [ControlID: Patch], pages: [String: [ControlID]]) {
+        var patches: [ControlID: Patch] = [:]
+        var pages: [String: [ControlID]] = [:]
+        func row(_ page: String, _ id: String, _ label: String, _ path: String, _ x: Int, _ y: Int,
+                 _ options: [String], text: Bool = true, readOnly: Bool = false) -> RoutingRow {
+            let controlID = ControlID("route.\(id)")
+            patches[controlID] = Patch(path: "MIXER:Current/\(path)", x: x, y: y, options: options, isText: text)
+            pages[page, default: []].append(controlID)
+            return RoutingRow(id: id, label: label, controls: [ControlDescriptor(controlID, "Source", .choice(options))], readOnly: readOnly)
+        }
+        switch variant {
+        case "clql":
+            func ports(_ page: String, _ title: String, _ path: String, _ count: Int, alongY: Bool = false, name: String) -> RoutingSection {
+                RoutingSection(id: "\(page).\(path)", title: title, rows: (0..<count).map { n in
+                    row(page, "\(page).\(path).\(n + 1)", "\(name) \(n + 1)", "\(path)/Patch", alongY ? 0 : n, alongY ? n : 0, clOutputSources)
+                })
+            }
+            let layout = RoutingLayout(pages: [
+                RoutingPage(id: "in", title: "Input Patch", symbol: "arrow.down.to.line",
+                            note: "Which port feeds each channel. The console reports this but doesn't take changes over RCP, so patch inputs at the console.",
+                            sections: [RoutingSection(id: "in", title: "Channels", rows: (0..<72).map { n in
+                                row("in", "in.\(n + 1)", "Ch \(n + 1)", "InCh/Patch", n, 0, clInputSources, readOnly: true)
+                            })]),
+                RoutingPage(id: "dante", title: "Dante Out", symbol: "network",
+                            note: "Output patch: what each Dante output plays, port by port.",
+                            sections: [ports("dante", "Dante outputs", "DanteOutPort", 64, name: "Dante")]),
+                RoutingPage(id: "omni", title: "Omni Out", symbol: "rectangle.portrait.and.arrow.right",
+                            sections: [ports("omni", "Omni outputs", "OmniOutPort", 8, name: "Omni")]),
+                RoutingPage(id: "slot", title: "Slot Out", symbol: "sdcard",
+                            sections: (1...3).map { ports("slot", "Slot \($0)", "SlotOut\($0)Port", 16, alongY: true, name: "Slot \($0) out") }),
+                RoutingPage(id: "digital", title: "Digital / 2TR", symbol: "waveform",
+                            sections: [ports("digital", "Digital out", "DigitalOutPort", 2, name: "Digital out"),
+                                       ports("digital", "2TR recorder", "Recorder", 2, alongY: true, name: "Recorder in")])
+            ])
+            return (layout, patches, pages)
+        case "dm7":
+            let layout = RoutingLayout(pages: [
+                RoutingPage(id: "ab", title: "Input A/B", symbol: "arrow.left.arrow.right",
+                            note: "Each channel has two input patches, A and B. This switches which one it uses; the patches themselves are set at the console.",
+                            sections: [RoutingSection(id: "ab", title: "Channels", rows: (0..<120).map { n in
+                                row("ab", "ab.\(n + 1)", "Ch \(n + 1)", "InCh/PatchSelect", n, 0, ["A", "B"], text: false)
+                            })])
+            ])
+            return (layout, patches, pages)
+        default:
+            return (RoutingLayout(note: "The \(variant == "dm3" ? "DM3" : "TF")'s remote protocol doesn't carry its patch, so routing is set at the console (or in its editor)."), [:], [:])
         }
     }
 
@@ -474,6 +568,13 @@ final class YamahaRCPDriver: ConsoleDriver {
             guard ["get", "set"].contains(words[1]), words.count >= 6, let x = Int(words[3]), let y = Int(words[4]) else { continue }
             let path = words[2]
             let value = words[5]
+            if let id = patchByAddress["\(path) \(x) \(y)"], let patch = patches[id] {
+                let index = patch.isText ? patch.options.firstIndex(of: value) : Int(value)
+                if let index { sink.value(id, .number(index)) }
+                // The name too, for sources the list doesn't have.
+                sink.info(id.rawValue, patch.isText ? value : nil)
+                continue
+            }
             if let suffix = suffixByPathAndY["\(path) \(y)"], let raw = Int(value) {
                 let kindPath = Self.kindPath(of: path)
                 guard let stripID = stripByAddress["\(kindPath) \(x)"] else { continue }

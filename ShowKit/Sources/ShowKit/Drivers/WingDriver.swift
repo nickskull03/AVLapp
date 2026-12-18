@@ -59,6 +59,7 @@ final class WingDriver: ConsoleDriver {
         case text(ControlID, [String]) // sent and reported as the option's text
         case number(ControlID, [Double]) // sent and reported as the option's value
         case index(ControlID, Int) // sent and reported as 0..<count
+        case ordinal(ControlID, Int) // sent and reported as 1...count
         case name(String)
     }
 
@@ -67,8 +68,11 @@ final class WingDriver: ConsoleDriver {
     private var targets: [String: Target] = [:]
     private var addresses: [ControlID: String] = [:]
     private var detailQueries: [String: [String]] = [:]
+    private var routingQueries: [String: [String]] = [:]
     private let heartbeat = Ticker()
     private let pacer = QueryPacer()
+    private let routingPacer = QueryPacer()
+    let routing: RoutingLayout
     private var lastHeard: ContinuousClock.Instant?
     private var openedAt: ContinuousClock.Instant = .now
     private var answered = false
@@ -219,9 +223,16 @@ final class WingDriver: ConsoleDriver {
             StripGroup(id: "main", title: "Mains", strips: (1...4).map { strip("main", $0, "Main \($0)", .master, output: true, confirmMute: true) }),
             StripGroup(id: "mgrp", title: "Mute Groups", strips: (1...8).map { strip("mgrp", $0, "Mute \($0)", .muteGroup, fader: false) })
         ]
+        var routingQueries: [String: [String]] = [:]
+        func route(_ page: String, _ id: String, _ path: String, _ label: String, _ kind: ControlKind, _ target: (ControlID) -> Target) -> ControlDescriptor {
+            routingQueries[page, default: []].append(path)
+            return control("route", id, path, label, kind, target)
+        }
+        routing = Self.wingRouting(route)
         self.targets = targets
         self.addresses = addresses
         self.detailQueries = detailQueries
+        self.routingQueries = routingQueries
 
         transport.onState = { [weak self] in self?.transportState($0) }
         transport.onReceive = { [weak self] in self?.receive($0) }
@@ -236,6 +247,7 @@ final class WingDriver: ConsoleDriver {
     func stop() {
         heartbeat.stop()
         pacer.stop()
+        routingPacer.stop()
         transport.close()
     }
 
@@ -259,6 +271,8 @@ final class WingDriver: ConsoleDriver {
             osc(address, .float(Float(values[i])))
         case (.index(_, let count), .number(let i)) where (0..<count).contains(i):
             osc(address, .int(Int32(i)))
+        case (.ordinal(_, let count), .number(let i)) where (0..<count).contains(i):
+            osc(address, .int(Int32(i + 1)))
         default:
             break
         }
@@ -268,6 +282,105 @@ final class WingDriver: ConsoleDriver {
         for address in detailQueries[stripID] ?? [] {
             transport.send(OSCMessage(address).encoded())
         }
+    }
+
+    func routingOpened(_ pageID: String) {
+        let queries = (routingQueries[pageID] ?? []).map { OSCMessage($0).encoded() }
+        routingPacer.run(queries, send: { [weak self] in self?.transport.send($0) }, done: {})
+    }
+
+    // MARK: Routing
+
+    /// A source or output group: its wire name, its name on screen, how many it has.
+    struct PatchGroup {
+        let wire: String
+        let name: String
+        let count: Int
+    }
+
+    /// Sources a channel's input can connect to (Wing, Wing Compact and Wing Rack).
+    static let inputGroups: [PatchGroup] = [
+        PatchGroup(wire: "OFF", name: "Off", count: 0),
+        PatchGroup(wire: "LCL", name: "Local", count: 8),
+        PatchGroup(wire: "AUX", name: "Aux", count: 8),
+        PatchGroup(wire: "A", name: "AES50 A", count: 48),
+        PatchGroup(wire: "B", name: "AES50 B", count: 48),
+        PatchGroup(wire: "C", name: "AES50 C", count: 48),
+        PatchGroup(wire: "SC", name: "StageConnect", count: 32),
+        PatchGroup(wire: "USB", name: "USB", count: 48),
+        PatchGroup(wire: "CRD", name: "Card", count: 64),
+        PatchGroup(wire: "MOD", name: "Module", count: 64),
+        PatchGroup(wire: "PLAY", name: "Player", count: 4),
+        PatchGroup(wire: "AES", name: "AES/EBU", count: 2),
+        PatchGroup(wire: "USR", name: "User Signal", count: 48),
+        PatchGroup(wire: "OSC", name: "Oscillator", count: 2)
+    ]
+
+    /// Sources an output can play: the inputs plus the mixes (each side of a stereo mix counts).
+    static let outputSourceGroups: [PatchGroup] = inputGroups + [
+        PatchGroup(wire: "BUS", name: "Bus", count: 32),
+        PatchGroup(wire: "MAIN", name: "Main", count: 8),
+        PatchGroup(wire: "MTX", name: "Matrix", count: 16),
+        PatchGroup(wire: "SEND", name: "FX Send", count: 32),
+        PatchGroup(wire: "MON", name: "Monitor", count: 4)
+    ]
+
+    /// The output groups, as the Routing screen lists them.
+    static let outputGroups: [PatchGroup] = [
+        PatchGroup(wire: "LCL", name: "Local", count: 8),
+        PatchGroup(wire: "AUX", name: "Aux", count: 8),
+        PatchGroup(wire: "A", name: "AES50 A", count: 48),
+        PatchGroup(wire: "B", name: "AES50 B", count: 48),
+        PatchGroup(wire: "C", name: "AES50 C", count: 48),
+        PatchGroup(wire: "SC", name: "StageConnect", count: 32),
+        PatchGroup(wire: "USB", name: "USB", count: 48),
+        PatchGroup(wire: "CRD", name: "Card", count: 64),
+        PatchGroup(wire: "MOD", name: "Module", count: 64),
+        PatchGroup(wire: "AES", name: "AES/EBU", count: 2),
+        PatchGroup(wire: "REC", name: "Recorder", count: 4)
+    ]
+
+    static let patchNumbers = (1...64).map(String.init)
+
+    /// The Wing's routing: each channel's input connection (main and alt),
+    /// then each output group, every output picking a source group and a number.
+    private static func wingRouting(_ route: (String, String, String, String, ControlKind, (ControlID) -> Target) -> ControlDescriptor) -> RoutingLayout {
+        func pair(_ page: String, _ id: String, _ base: String, _ grp: String, _ num: String, _ groups: [PatchGroup], _ label: String) -> RoutingRow {
+            let wires = groups.map(\.wire)
+            let numbers = patchNumbers.count
+            return RoutingRow(id: id, label: label, controls: [
+                route(page, "\(id).grp", "\(base)/\(grp)", "Group", .choice(groups.map(\.name))) { .text($0, wires) },
+                route(page, "\(id).in", "\(base)/\(num)", "Number", .choice(patchNumbers)) { .ordinal($0, numbers) }
+            ], counts: groups.map(\.count))
+        }
+
+        func strips(_ kind: String, _ name: String, _ count: Int, alt: Bool) -> RoutingSection {
+            RoutingSection(id: "\(kind)\(alt ? ".alt" : "")", title: alt ? "\(name) (alt)" : name, rows: (1...count).map { n in
+                pair("inputs", "\(kind).\(n)\(alt ? ".alt" : "")", "/\(kind)/\(n)/in/conn",
+                     alt ? "altgrp" : "grp", alt ? "altin" : "in", inputGroups, "\(name) \(n)")
+            })
+        }
+
+        let altSwitch = RoutingSection(id: "altsw", title: "Main / Alt", rows: [
+            RoutingRow(id: "altsw", label: "All channels use", controls: [
+                route("inputs", "altsw", "/io/altsw", "Source", .choice(["Main", "Alt"])) { .index($0, 2) }
+            ])
+        ])
+        var pages = [
+            RoutingPage(id: "inputs", title: "Inputs", symbol: "arrow.down.to.line",
+                        note: "Each channel's main and alt connection: a source group, then a number in it, as on the channel's Input page.",
+                        sections: [altSwitch, strips("ch", "Ch", 40, alt: false), strips("aux", "Aux", 8, alt: false),
+                                   strips("ch", "Ch", 40, alt: true), strips("aux", "Aux", 8, alt: true)])
+        ]
+        for group in outputGroups {
+            let page = "out.\(group.wire.lowercased())"
+            pages.append(RoutingPage(id: page, title: group.name, symbol: "arrow.up.right.square",
+                                     note: "What each \(group.name) output plays: a source group, then a number in it.",
+                                     sections: [RoutingSection(id: page, title: "\(group.name) outputs", rows: (1...group.count).map { n in
+                                         pair(page, "\(page).\(n)", "/io/out/\(group.wire)/\(n)", "grp", "in", outputSourceGroups, "\(group.name) \(n)")
+                                     })]))
+        }
+        return RoutingLayout(pages: pages)
     }
 
     // MARK: Private
@@ -335,6 +448,8 @@ final class WingDriver: ConsoleDriver {
                    let i = values.indices.min(by: { abs(values[$0] - v) < abs(values[$1] - v) }) { sink.value(id, .number(i)) }
             case .index(let id, _):
                 if let v = Self.value(message.arguments) { sink.value(id, .number(Int(v.rounded()))) }
+            case .ordinal(let id, _):
+                if let v = Self.value(message.arguments) { sink.value(id, .number(Int(v.rounded()) - 1)) }
             case .name(let stripID):
                 if let name = message.arguments.first?.string { sink.name(stripID, name) }
             }
@@ -344,7 +459,7 @@ final class WingDriver: ConsoleDriver {
     /// Faders, mutes, names and gains: what the strips show. Processing is read
     /// when a strip's detail opens.
     private func readEverything() {
-        let processing = Set(detailQueries.values.joined())
+        let processing = Set(detailQueries.values.joined()).union(routingQueries.values.joined())
         // Gain is on the strip itself, so it's read now too.
         let queries = targets.keys.filter { !processing.contains($0) || $0.hasSuffix("/in/set/$g") }.sorted().map { OSCMessage($0).encoded() }
         pacer.run(queries, send: { [weak self] in self?.transport.send($0) }) { [weak self] in

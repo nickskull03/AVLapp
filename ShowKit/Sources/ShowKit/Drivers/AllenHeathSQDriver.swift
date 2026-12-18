@@ -20,6 +20,7 @@ final class AllenHeathSQDriver: ConsoleDriver {
     let groups: [StripGroup]
     let deviceControls = [ControlDescriptor("scene", "Recall scene", .number(1...300), needsConfirmation: true)]
     let traits: DriverTraits
+    let routing: RoutingLayout
 
     private enum Kind { case level, mute }
 
@@ -49,6 +50,9 @@ final class AllenHeathSQDriver: ConsoleDriver {
     init(config: DeviceConfig, transport makeTransport: TransportFactory) {
         channel = UInt8(max(1, min(16, config.midiChannel)) - 1)
         let isQu = config.kind == .allenHeathQu
+        routing = RoutingLayout(note: isQu
+            ? "The Qu's MIDI protocol doesn't carry its patch, so routing is set on the desk's I/O screens or in Qu-Pad."
+            : "The SQ's MIDI protocol doesn't carry its patch, so routing is set on the desk's I/O screen or in SQ MixPad.")
         traits = DriverTraits(
             reportsChanges: true, readsNames: false,
             note: "\(isQu ? "Qu" : "SQ")'s MIDI protocol covers levels, mutes and scenes only: no EQ, dynamics, gain or meters."

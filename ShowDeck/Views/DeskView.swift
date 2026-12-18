@@ -351,6 +351,7 @@ struct DeviceSurface: View {
     @State private var detail: Strip?
     /// Showing the console's keys instead of its strips.
     @State private var showingKeys = false
+    @State private var showingRouting = false
 
     private var group: StripGroup? {
         device.groups.first { $0.id == groupID } ?? device.groups.first
@@ -379,6 +380,10 @@ struct DeviceSurface: View {
                     .layoutPriority(1)
                 }
                 Spacer(minLength: 0)
+                if !device.routing.isEmpty {
+                    Button("Routing", systemImage: "arrow.triangle.branch") { showingRouting = true }
+                        .labelStyle(.iconOnly)
+                }
                 LinkBadge(state: device.state, isSynced: device.isSynced)
                 if device.isActive {
                     Button("Disconnect", systemImage: "stop.circle") { device.disconnect() }
@@ -414,6 +419,11 @@ struct DeviceSurface: View {
         .sheet(item: $detail) { strip in
             NavigationStack {
                 StripDetailView(device: device, strip: strip)
+            }
+        }
+        .sheet(isPresented: $showingRouting) {
+            NavigationStack {
+                RoutingView(device: device)
             }
         }
     }

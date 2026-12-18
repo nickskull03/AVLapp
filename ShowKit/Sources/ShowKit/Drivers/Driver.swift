@@ -42,12 +42,18 @@ public protocol ConsoleDriver: AnyObject {
     func detailOpened(_ stripID: String)
     /// The user's names, colours and button actions changed.
     func apply(customizations: [String: StripCustomization])
+    /// The console's routing screens, laid out like its firmware's.
+    var routing: RoutingLayout { get }
+    /// The user opened a routing page: read its patch now.
+    func routingOpened(_ pageID: String)
 }
 
 public extension ConsoleDriver {
     var keyPanel: KeyPanel? { nil }
     func detailOpened(_ stripID: String) {}
     func apply(customizations: [String: StripCustomization]) {}
+    var routing: RoutingLayout { .none }
+    func routingOpened(_ pageID: String) {}
 }
 
 public enum Drivers {

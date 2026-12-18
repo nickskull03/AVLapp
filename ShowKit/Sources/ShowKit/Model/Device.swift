@@ -56,6 +56,8 @@ public final class Device: Identifiable {
     public private(set) var traits = DriverTraits(reportsChanges: false, readsNames: false)
     /// The console's keys, when it takes them.
     public private(set) var keyPanel: KeyPanel?
+    /// The console's routing screens.
+    public private(set) var routing: RoutingLayout = .none
     /// The user wants this device connected.
     public private(set) var isActive = false
     /// What the console reports besides values: current cues, running states.
@@ -190,6 +192,21 @@ public final class Device: Identifiable {
         driver?.detailOpened(stripID)
     }
 
+    /// The user opened a routing page: ask the console for its patch.
+    public func openRouting(_ pageID: String) {
+        driver?.routingOpened(pageID)
+    }
+
+    /// Picks an option of a `.choice` control (a routing source, a filter
+    /// slope). Shown at once; the console's echo confirms it.
+    public func choose(_ id: ControlID, _ index: Int) {
+        guard let driver else { return }
+        control(id).value = .number(index)
+        cancelQueued(id)
+        outgoing[id, default: Outgoing()].lastSent = .now
+        driver.send(id, .number(index))
+    }
+
     /// A fader move from a finger: throttled, final value guaranteed by `touch(_:false)`.
     public func setLevel(_ id: ControlID, _ position: Double) {
         let value = ControlValue.level(clamp01(position))
@@ -260,6 +277,7 @@ public final class Device: Identifiable {
             self.groups = driver.groups
             self.deviceControls = driver.deviceControls
             self.keyPanel = driver.keyPanel
+            self.routing = driver.routing
         }
         driver.apply(customizations: config.customizations)
         self.driver = driver
@@ -267,6 +285,7 @@ public final class Device: Identifiable {
         deviceControls = driver.deviceControls
         traits = driver.traits
         keyPanel = driver.keyPanel
+        routing = driver.routing
         info = [:]
         controls.removeAll()
         strips.removeAll()

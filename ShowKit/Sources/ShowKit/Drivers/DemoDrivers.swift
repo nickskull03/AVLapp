@@ -14,6 +14,7 @@ final class DemoAudioDriver: ConsoleDriver {
         reportsChanges: true, readsNames: true,
         note: "This is the built-in demo mixer: nothing leaves the app."
     )
+    let routing: RoutingLayout
 
     static let names = ["Kick", "Snare", "Hi-hat", "Tom 1", "Tom 2", "OH L", "OH R", "Bass",
                         "Guitar", "Keys L", "Keys R", "Lead vox", "BV 1", "BV 2", "Track L", "Track R"]
@@ -135,6 +136,30 @@ final class DemoAudioDriver: ConsoleDriver {
             StripGroup(id: "mix", title: "Mixes", strips: mixes),
             StripGroup(id: "lr", title: "Main", strips: [main])
         ]
+        // Routing: a made-up desk with 16 local sockets, a 16x8 stage box and USB.
+        let inputSources = ["Off"] + RoutingLists.numbered("Local", 16) + RoutingLists.numbered("Stage box", 16) + RoutingLists.numbered("USB", 16)
+        let outputSources = ["Off", "Main L", "Main R"] + RoutingLists.numbered("Mix", 4) + RoutingLists.numbered("Direct Ch", 16)
+        let taps = ["Pre EQ", "Post EQ", "Pre fader", "Post fader"]
+        func outputs(_ id: String, _ name: String, _ count: Int, first: (Int) -> Int) -> RoutingSection {
+            RoutingSection(id: id, title: name, rows: (1...count).map { n in
+                RoutingRow(id: "\(id).\(n)", label: "\(name) \(n)", controls: [
+                    choice("route.\(id).\(n).src", "Source", outputSources, first(n)),
+                    choice("route.\(id).\(n).tap", "Tap", taps, first(n) <= 2 ? 3 : 2)
+                ])
+            })
+        }
+        routing = RoutingLayout(pages: [
+            RoutingPage(id: "in", title: "Inputs", symbol: "arrow.down.to.line",
+                        note: "Which socket feeds each channel. (The demo desk has 16 local inputs, a 16-in stage box and USB.)",
+                        sections: [RoutingSection(id: "in", title: "Channels", rows: (1...16).map { n in
+                            RoutingRow(id: "in.\(n)", label: "Ch \(n)",
+                                       controls: [choice("route.in.\(n)", "Source", inputSources, n <= 8 ? 16 + n : n)])
+                        })]),
+            RoutingPage(id: "out", title: "Outputs", symbol: "arrow.up.right.square",
+                        note: "What each output socket plays, and where it's tapped.",
+                        sections: [outputs("local", "Local out", 8) { $0 <= 2 ? $0 : $0 <= 6 ? $0 + 1 : 0 },
+                                   outputs("stage", "Stage box out", 8) { $0 <= 4 ? $0 + 2 : 0 }])
+        ])
         self.values = values
         self.specs = specs
         self.choices = choices

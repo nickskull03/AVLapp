@@ -23,6 +23,7 @@ final class AllenHeathQuClassicDriver: ConsoleDriver {
     let sink = DriverSink()
     let groups: [StripGroup]
     let deviceControls = [ControlDescriptor("scene", "Recall scene", .number(1...100), needsConfirmation: true)]
+    let routing = RoutingLayout(note: "The Qu's MIDI protocol doesn't carry its patch, so routing is set on the desk's Setup screens or in Qu-Pad.")
     let traits = DriverTraits(
         reportsChanges: true, readsNames: true,
         note: "The original Qu's MIDI protocol covers levels, mutes, names and scenes: no EQ, dynamics, gain or meters."

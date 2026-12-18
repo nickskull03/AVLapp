@@ -19,6 +19,7 @@ final class BehringerDriver: ConsoleDriver {
     let groups: [StripGroup]
     let deviceControls: [ControlDescriptor]
     let traits = DriverTraits(reportsChanges: true, readsNames: true)
+    let routing: RoutingLayout
 
     private enum Target {
         case fader(ControlID)
@@ -71,8 +72,11 @@ final class BehringerDriver: ConsoleDriver {
     private var addresses: [ControlID: String] = [:]
     /// Strip ID -> its processing addresses, read when its detail opens.
     private var detailQueries: [String: [String]] = [:]
+    /// Routing page ID -> its addresses, read when the page opens.
+    private var routingQueries: [String: [String]] = [:]
     private let heartbeat = Ticker()
     private let pacer = QueryPacer()
+    private let routingPacer = QueryPacer()
     private var lastHeard: ContinuousClock.Instant?
     private var answered = false
     private var openedAt: ContinuousClock.Instant = .now
@@ -264,10 +268,21 @@ final class BehringerDriver: ConsoleDriver {
                 muteGroups(4)
             ]
         }
+        var routingQueries: [String: [String]] = [:]
+        if x32 {
+            func route(_ page: String, _ id: String, _ address: String, _ label: String, _ options: [String]) -> ControlDescriptor {
+                routingQueries[page, default: []].append(address)
+                return choice(ControlID("route.\(id)"), address, label, options)
+            }
+            routing = Self.x32Routing(route)
+        } else {
+            routing = RoutingLayout(note: "X Air routing (the In/Out page in X Air Edit) isn't mapped yet: its paths couldn't be confirmed against the mixer's parameter list. Patch from X Air Edit for now.")
+        }
         self.groups = groups
         self.targets = targets
         self.addresses = addresses
         self.detailQueries = detailQueries
+        self.routingQueries = routingQueries
         deviceControls = [
             x32
                 ? ControlDescriptor("scene", "Recall scene", .number(0...99), needsConfirmation: true)
@@ -287,6 +302,7 @@ final class BehringerDriver: ConsoleDriver {
     func stop() {
         heartbeat.stop()
         pacer.stop()
+        routingPacer.stop()
         transport.close()
     }
 
@@ -314,6 +330,130 @@ final class BehringerDriver: ConsoleDriver {
         for address in detailQueries[stripID] ?? [] {
             transport.send(OSCMessage(address).encoded())
         }
+    }
+
+    func routingOpened(_ pageID: String) {
+        let queries = (routingQueries[pageID] ?? []).map { OSCMessage($0).encoded() }
+        routingPacer.run(queries, send: { [weak self] in self?.transport.send($0) }, done: {})
+    }
+
+    // MARK: Routing
+
+    /// Input block sources (`/config/routing/IN/…`, `/PLAY/…`).
+    static let inputBlockSources = RoutingLists.blocks("Local", count: 32) + RoutingLists.blocks("AES50-A", count: 48)
+        + RoutingLists.blocks("AES50-B", count: 48) + RoutingLists.blocks("Card", count: 32) + RoutingLists.blocks("User In", count: 32)
+    /// Aux In 1-6 sources.
+    static let auxBlockSources: [String] = ["Aux 1-6"] + ["Local", "AES50-A", "AES50-B", "Card", "User In"].flatMap { name in
+        ["1-2", "1-4", "1-6"].map { "\(name) \($0)" }
+    }
+    /// Blocks of 8 for AES50 and card outputs.
+    static let outputBlockSources = RoutingLists.blocks("Local", count: 32) + RoutingLists.blocks("AES50-A", count: 48)
+        + RoutingLists.blocks("AES50-B", count: 48) + RoutingLists.blocks("Card", count: 32)
+        + ["Out 1-8", "Out 9-16", "P16 1-8", "P16 9-16", "Aux Out 1-6 / Mon", "Aux In 1-6 / TB"]
+        + RoutingLists.blocks("User Out", count: 48) + RoutingLists.blocks("User In", count: 32)
+    /// Blocks of 4 for the XLR outputs: the first half of each 8 for XLR 1-4 and 9-12, the second for 5-8 and 13-16.
+    static func xlrBlockSources(secondHalf: Bool) -> [String] {
+        func quads(_ name: String, _ count: Int) -> [String] {
+            stride(from: 1, through: count, by: 8).map { start in
+                let first = secondHalf ? start + 4 : start
+                return "\(name) \(first)-\(first + 3)"
+            }
+        }
+        return quads("Local", 32) + quads("AES50-A", 48) + quads("AES50-B", 48) + quads("Card", 32)
+            + quads("Out", 16) + quads("P16", 16) + ["Aux Out / CR", "Aux In / TB"] + quads("User Out", 48) + quads("User In", 32)
+    }
+    /// What an output socket plays (`/outputs/…/src`).
+    static let outputSignalSources: [String] = ["Off", "Main L", "Main R", "M/C"]
+        + RoutingLists.numbered("MixBus", 16) + RoutingLists.numbered("Matrix", 6)
+        + RoutingLists.numbered("Ch", 32) + RoutingLists.numbered("Aux", 8)
+        + ["FX 1L", "FX 1R", "FX 2L", "FX 2R", "FX 3L", "FX 3R", "FX 4L", "FX 4R"]
+        + ["Monitor L", "Monitor R", "Talkback"]
+    /// Where in the path it's taken (`/outputs/…/pos`).
+    static let outputTaps = ["Analog in", "Analog in +M", "Input", "Input +M", "Pre EQ", "Pre EQ +M",
+                             "Post EQ", "Post EQ +M", "Pre fader", "Pre fader +M", "Post fader"]
+    static let userInSources: [String] = ["Off"] + RoutingLists.numbered("Local", 32) + RoutingLists.numbered("AES50-A", 48)
+        + RoutingLists.numbered("AES50-B", 48) + RoutingLists.numbered("Card", 32) + RoutingLists.numbered("Aux In", 6)
+        + ["Talkback int", "Talkback ext"]
+    static let userOutSources: [String] = userInSources + RoutingLists.numbered("Out", 16) + RoutingLists.numbered("P16", 16)
+        + RoutingLists.numbered("Aux Out", 6) + ["Monitor L", "Monitor R"]
+
+    /// The X32's Routing screen, tab by tab.
+    static func x32Routing(_ route: (String, String, String, String, [String]) -> ControlDescriptor) -> RoutingLayout {
+        func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+        let inBlocks = ["1-8", "9-16", "17-24", "25-32"]
+        let aesBlocks = inBlocks + ["33-40", "41-48"]
+
+        func inputs(_ mode: String, _ title: String, note: String?) -> RoutingSection {
+            let tag = mode.lowercased()
+            var rows = inBlocks.map { block in
+                RoutingRow(id: "\(tag).\(block)", label: "Inputs \(block)",
+                           controls: [route("home", "\(tag).\(block)", "/config/routing/\(mode)/\(block)", "Source", inputBlockSources)])
+            }
+            rows.append(RoutingRow(id: "\(tag).aux", label: "Aux In 1-6",
+                                   controls: [route("home", "\(tag).aux", "/config/routing/\(mode)/AUX", "Source", auxBlockSources)]))
+            return RoutingSection(id: tag, title: title, note: note, rows: rows)
+        }
+
+        func outputs(_ page: String, _ path: String, _ label: String, _ count: Int) -> RoutingSection {
+            RoutingSection(id: path, title: label, rows: (1...count).map { n in
+                let base = "/outputs/\(path)/\(two(n))"
+                return RoutingRow(id: "\(path).\(n)", label: "\(label) \(n)", controls: [
+                    route(page, "\(path).\(n).src", "\(base)/src", "Source", outputSignalSources),
+                    route(page, "\(path).\(n).pos", "\(base)/pos", "Tap", outputTaps)
+                ])
+            })
+        }
+
+        func blocks(_ page: String, _ path: String, _ label: String, _ list: [String]) -> RoutingSection {
+            RoutingSection(id: path, title: label, rows: list.map { block in
+                RoutingRow(id: "\(path).\(block)", label: "\(label) \(block)",
+                           controls: [route(page, "\(path).\(block)", "/config/routing/\(path)/\(block)", "Source", outputBlockSources)])
+            })
+        }
+
+        let mode = RoutingSection(id: "mode", title: "Input mode", rows: [
+            RoutingRow(id: "mode", label: "Channels use", controls: [route("home", "mode", "/-config/routing/routswitch", "Mode", ["Record (IN)", "Play (PLAY)"])])
+        ])
+        let xlr = RoutingSection(id: "xlr", title: "XLR Out", rows: ["1-4", "5-8", "9-12", "13-16"].enumerated().map { i, block in
+            RoutingRow(id: "xlr.\(block)", label: "XLR Out \(block)",
+                       controls: [route("xlr", "xlr.\(block)", "/config/routing/OUT/\(block)", "Source", xlrBlockSources(secondHalf: i % 2 == 1))])
+        })
+
+        return RoutingLayout(pages: [
+            RoutingPage(id: "home", title: "Home", symbol: "house", note: "Which sockets feed channels 1-32 and Aux In 1-6, in blocks of eight. Play is the set used for virtual soundcheck.", sections: [
+                mode,
+                inputs("IN", "Record", note: nil),
+                inputs("PLAY", "Play", note: "Used when channels are switched to Play.")
+            ]),
+            RoutingPage(id: "out", title: "Out 1-16", symbol: "rectangle.portrait.and.arrow.right",
+                        note: "What each of the 16 outputs plays, and where it's tapped. XLR Out decides which sockets these reach.",
+                        sections: [outputs("out", "main", "Out", 16)]),
+            RoutingPage(id: "aux", title: "Aux Out", symbol: "rectangle.portrait.and.arrow.right",
+                        sections: [outputs("aux", "aux", "Aux Out", 6), outputs("aux", "aes", "AES/EBU", 2), outputs("aux", "rec", "Rec Out", 2)]),
+            RoutingPage(id: "p16", title: "P16 Out", symbol: "headphones",
+                        note: "The 16 personal-monitor (Ultranet) feeds.",
+                        sections: [outputs("p16", "p16", "P16", 16)]),
+            RoutingPage(id: "card", title: "Card Out", symbol: "sdcard",
+                        sections: [blocks("card", "CARD", "Card", inBlocks)]),
+            RoutingPage(id: "aes50a", title: "AES50-A", symbol: "cable.connector",
+                        sections: [blocks("aes50a", "AES50A", "AES50-A", aesBlocks)]),
+            RoutingPage(id: "aes50b", title: "AES50-B", symbol: "cable.connector",
+                        sections: [blocks("aes50b", "AES50B", "AES50-B", aesBlocks)]),
+            RoutingPage(id: "xlr", title: "XLR Out", symbol: "rectangle.connected.to.line.below",
+                        note: "Which signals reach the rear XLR sockets, four at a time.", sections: [xlr]),
+            RoutingPage(id: "userin", title: "User In", symbol: "person.crop.square",
+                        note: "Single-channel patching. Pick a User In block on Home to use it.",
+                        sections: [RoutingSection(id: "userin", title: "User In", rows: (1...32).map { n in
+                            RoutingRow(id: "userin.\(n)", label: "User In \(n)",
+                                       controls: [route("userin", "userin.\(n)", "/config/userrout/in/\(two(n))", "Source", userInSources)])
+                        })]),
+            RoutingPage(id: "userout", title: "User Out", symbol: "person.crop.square",
+                        note: "Single-channel patching. Pick a User Out block on an output tab to use it.",
+                        sections: [RoutingSection(id: "userout", title: "User Out", rows: (1...48).map { n in
+                            RoutingRow(id: "userout.\(n)", label: "User Out \(n)",
+                                       controls: [route("userout", "userout.\(n)", "/config/userrout/out/\(two(n))", "Source", userOutSources)])
+                        })])
+        ])
     }
 
     // MARK: Private
@@ -377,7 +517,7 @@ final class BehringerDriver: ConsoleDriver {
     /// Strip levels, faders, mutes and names: what the strips show. Processing
     /// is read when a strip's detail opens, so connecting stays quick.
     private func readEverything() {
-        let processing = Set(detailQueries.values.joined())
+        let processing = Set(detailQueries.values.joined()).union(routingQueries.values.joined())
         let queries = targets.keys.filter { !processing.contains($0) || $0.hasPrefix("/headamp/") }
             .sorted()
             .map { OSCMessage($0).encoded() }

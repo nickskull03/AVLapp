@@ -13,6 +13,7 @@ final class AllenHeathDLiveDriver: ConsoleDriver {
     let sink = DriverSink()
     let groups: [StripGroup]
     let deviceControls = [ControlDescriptor("scene", "Recall scene", .number(1...500), needsConfirmation: true)]
+    let routing = RoutingLayout(note: "dLive's MIDI protocol doesn't carry socket patching, so routing is set on the surface's I/O screen or in dLive Director.")
     let traits = DriverTraits(
         reportsChanges: true, readsNames: true,
         note: "dLive's MIDI protocol has EQ, high-pass and preamp gain, but no gate, compressor or meters."
