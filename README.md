@@ -173,6 +173,14 @@ confirm before a cue runs.
 **Devices tab:** add a console, and each one shows the steps to set it up on
 the desk.
 
+### Free and Pro
+
+The app is free with one in-app purchase, ShowDeck Pro. Free connects to
+every console and runs the first 8 strips of each page; processing and
+routing are view-only, and a banner for Pro sits on the Devices and Cues tabs
+(never on the Desk). Pro unlocks all strips and editing, and removes the
+banner. Store setup and testing: `docs/app-store/free-and-pro.md`.
+
 ## How it behaves
 
 These follow section 6 of the research notes:

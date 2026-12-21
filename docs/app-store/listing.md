@@ -62,12 +62,24 @@ BUILT FOR SHOWS
 • The screen stays awake while you're connected
 • Step-by-step setup instructions for each console
 
+FREE TO TRY, PRO FOR THE SHOW
+ShowDeck is free to download, so you can prove it works with your consoles before you pay anything. The free version connects to every supported console and runs the first 8 strips on each page, and you can look at processing and routing. A one-time ShowDeck Pro purchase unlocks every channel, editing EQ, dynamics, filters and routing, and removes the banner. Your devices, cues and layouts carry straight over.
+
 TRY IT WITH NO GEAR
 Demo mixer and demo lighting consoles live inside the app, with moving meters and working cues, so you can learn it on the bus to the gig.
 
 ShowDeck needs your device and the consoles to be on the same network. It works with the consoles' own remote-control protocols, so features depend on what each console supports.
 
 All product names and trademarks belong to their owners. ShowDeck is not affiliated with or endorsed by Behringer, Midas, Allen & Heath, Yamaha, MA Lighting, ETC or ChamSys.
+
+## In-App Purchase: ShowDeck Pro
+- Type: Non-Consumable
+- Reference name: ShowDeck Pro
+- Product ID: com.lighting.showdeck.pro
+- Display name (30): ShowDeck Pro
+- Description (45): Every channel, editable EQ and routing, no ads
+- Review note: In the free version, open any mixer channel (tap its name), or the routing button (branch icon) in a mixer's header, and tap the "Pro" note. The demo mixer (Devices › + › Try it without a console) works with no hardware.
+- Review screenshot: the paywall (Devices › Get Pro).
 
 ## Keywords (100, comma separated, no spaces)
 lighting,dmx,artnet,osc,x32,m32,wing,dlive,avantis,sq,qu,yamaha,grandma3,eos,magicq,console,stage

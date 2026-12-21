@@ -1,0 +1,33 @@
+{
+  "identifier" : "5D4A7E21",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "19.99",
+      "familyShareable" : false,
+      "internalID" : "5D4A7E22",
+      "localizations" : [
+        {
+          "description" : "Every channel, editable EQ, dynamics and routing, and no ads.",
+          "displayName" : "ShowDeck Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.lighting.showdeck.pro",
+      "referenceName" : "ShowDeck Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

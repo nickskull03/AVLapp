@@ -44,6 +44,7 @@ enum StripColor {
 /// processing (EQ, dynamics) or cue tools.
 struct StripDetailView: View {
     @Environment(Show.self) private var show
+    @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let device: Device
     let strip: Strip
@@ -131,6 +132,11 @@ struct StripDetailView: View {
                     if isDrawn(section) {
                         ProcessingSectionView(device: device, strip: strip, section: section, focus: $focus)
                             .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                            // Free: look, don't touch. Touches pass through to the scroll.
+                            .allowsHitTesting(store.isPro)
+                        if !store.isPro {
+                            ProLockNote(text: "View only. Editing \(section.title.lowercased()) is part of Pro.")
+                        }
                     } else {
                         ForEach(section.controls) { control in
                             ControlRow(device: device, control: control)
@@ -151,7 +157,7 @@ struct StripDetailView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let focus, let section = processing.first(where: { $0.id == focus.section }) {
+            if store.isPro, let focus, let section = processing.first(where: { $0.id == focus.section }) {
                 AdjusterPanel(device: device, strip: strip, section: section, focus: $focus)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }

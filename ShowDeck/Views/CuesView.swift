@@ -46,6 +46,7 @@ struct CuesView: View {
                     )
                 }
             }
+            .safeAreaInset(edge: .bottom) { AdBanner() }
             .navigationTitle("Cues")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -155,6 +156,7 @@ struct StepPicker: View {
 }
 
 struct ControlPicker: View {
+    @Environment(Store.self) private var store
     let device: Device
     let onAdd: (CueStep) -> Void
 
@@ -171,7 +173,7 @@ struct ControlPicker: View {
             }
             ForEach(device.groups) { group in
                 Section(group.title) {
-                    ForEach(group.strips) { strip in
+                    ForEach(store.visible(group.strips)) { strip in
                         ForEach(strip.controls.filter(\.canBeCued)) { control in
                             NavigationLink("\(device.displayName(of: strip)) · \(control.label)") {
                                 StepValueEditor(device: device, strip: strip, control: control, onAdd: onAdd)

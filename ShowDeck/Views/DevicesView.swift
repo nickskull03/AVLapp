@@ -3,6 +3,8 @@ import SwiftUI
 
 struct DevicesView: View {
     @Environment(Show.self) private var show
+    @Environment(Store.self) private var store
+    @Environment(\.openPaywall) private var openPaywall
     @AppStorage("appMode") private var mode = AppMode.both
     @State private var editing: DeviceConfig?
     @State private var adding = false
@@ -44,6 +46,13 @@ struct DevicesView: View {
         .navigationTitle("Devices")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { EditButton() }
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    openPaywall()
+                } label: {
+                    Label(store.isPro ? "Pro" : "Get Pro", systemImage: store.isPro ? "star.circle.fill" : "star.circle")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Show", selection: $mode) {
@@ -79,6 +88,7 @@ struct DevicesView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) { AdBanner() }
         .onChange(of: mode) { _, mode in
             // Hidden devices shouldn't be controlling anything.
             for device in show.devices where !mode.allows(device.kind.domain) { device.disconnect() }

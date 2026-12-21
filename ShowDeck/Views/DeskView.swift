@@ -274,6 +274,7 @@ struct LayerSurface: View {
             NavigationStack {
                 StripDetailView(device: item.device, strip: item.strip)
             }
+            .paywallHost()
         }
         .sheet(isPresented: $editing) {
             NavigationStack {
@@ -346,6 +347,7 @@ struct LayerEditor: View {
 
 /// A device's strip groups, its device-wide controls and its strips.
 struct DeviceSurface: View {
+    @Environment(Store.self) private var store
     let device: Device
     @Binding var groupID: String
     @State private var detail: Strip?
@@ -402,8 +404,11 @@ struct DeviceSurface: View {
             } else if let group {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {
-                        ForEach(group.strips) { strip in
+                        ForEach(store.visible(group.strips)) { strip in
                             StripView(device: device, strip: strip) { detail = strip }
+                        }
+                        if store.hidden(group.strips) > 0 {
+                            LockedStripsTile(count: store.hidden(group.strips))
                         }
                     }
                     .padding(.bottom, 4)
@@ -420,11 +425,13 @@ struct DeviceSurface: View {
             NavigationStack {
                 StripDetailView(device: device, strip: strip)
             }
+            .paywallHost()
         }
         .sheet(isPresented: $showingRouting) {
             NavigationStack {
                 RoutingView(device: device)
             }
+            .paywallHost()
         }
     }
 }

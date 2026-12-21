@@ -4,12 +4,14 @@ import SwiftUI
 @main
 struct ShowDeckApp: App {
     @State private var show = Show(fileURL: Show.defaultFileURL, transport: NetworkTransports.make)
+    @State private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(show)
+                .environment(store)
                 .onAppear {
                     let mode = AppMode(rawValue: UserDefaults.standard.string(forKey: "appMode") ?? "") ?? .both
                     show.connectAutomatically { mode.allows($0.kind.domain) }
@@ -45,6 +47,7 @@ struct RootView: View {
             }
             .tabItem { Label("Devices", systemImage: "cable.connector") }
         }
+        .paywallHost()
         // Keep the screen on while anything is connected: it's a show.
         .onChange(of: show.devices.contains { $0.isActive }, initial: true) { _, anyActive in
             UIApplication.shared.isIdleTimerDisabled = anyActive

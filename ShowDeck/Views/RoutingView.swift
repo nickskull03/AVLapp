@@ -8,6 +8,8 @@ import SwiftUI
 /// fastest way to lose a vocal, so it takes a deliberate unlock first.
 struct RoutingView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
+    @Environment(\.openPaywall) private var openPaywall
     let device: Device
     @State private var pageID: String?
     @State private var unlocked = false
@@ -44,7 +46,7 @@ struct RoutingView: View {
             if page != nil {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        unlocked.toggle()
+                        if store.isPro { unlocked.toggle() } else { openPaywall() }
                     } label: {
                         Label(unlocked ? "Lock" : "Unlock", systemImage: unlocked ? "lock.open.fill" : "lock.fill")
                             .labelStyle(.titleAndIcon)
@@ -113,6 +115,8 @@ struct RoutingView: View {
                     Label("Connect to read and change the patch.", systemImage: "bolt.horizontal.circle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
+                } else if !store.isPro {
+                    ProLockNote(text: "View only. Repatching from the app is part of Pro.")
                 } else if !unlocked {
                     Label("Locked. Tap Unlock to repatch; changes go to the console at once.", systemImage: "lock.fill")
                         .font(.footnote)
