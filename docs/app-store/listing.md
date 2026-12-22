@@ -77,7 +77,7 @@ All product names and trademarks belong to their owners. ShowDeck is not affilia
 - Reference name: ShowDeck Pro
 - Product ID: com.lighting.showdeck.pro
 - Display name (30): ShowDeck Pro
-- Description (45): Every channel, editable EQ and routing, no ads
+- Description (45): Every channel, editable EQ & routing, no ads
 - Review note: In the free version, open any mixer channel (tap its name), or the routing button (branch icon) in a mixer's header, and tap the "Pro" note. The demo mixer (Devices › + › Try it without a console) works with no hardware.
 - Review screenshot: the paywall (Devices › Get Pro).
 
