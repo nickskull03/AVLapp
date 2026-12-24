@@ -174,16 +174,29 @@ struct ControlPicker: View {
             ForEach(device.groups) { group in
                 Section(group.title) {
                     ForEach(store.visible(group.strips)) { strip in
-                        ForEach(strip.controls.filter(\.canBeCued)) { control in
-                            NavigationLink("\(device.displayName(of: strip)) · \(control.label)") {
-                                StepValueEditor(device: device, strip: strip, control: control, onAdd: onAdd)
-                            }
-                        }
+                        StripControlLinks(device: device, strip: strip, onAdd: onAdd)
                     }
                 }
             }
         }
         .navigationTitle("Control")
+    }
+}
+
+/// The cueable controls of one strip, each opening the value editor.
+private struct StripControlLinks: View {
+    let device: Device
+    let strip: Strip
+    let onAdd: (CueStep) -> Void
+
+    var body: some View {
+        let name = device.displayName(of: strip)
+        let controls: [ControlDescriptor] = strip.controls.filter { $0.canBeCued }
+        ForEach(controls) { control in
+            NavigationLink(name + " · " + control.label) {
+                StepValueEditor(device: device, strip: strip, control: control, onAdd: onAdd)
+            }
+        }
     }
 }
 

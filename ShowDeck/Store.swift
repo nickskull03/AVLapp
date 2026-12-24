@@ -1,3 +1,4 @@
+import ShowKit
 import StoreKit
 import SwiftUI
 
@@ -31,7 +32,7 @@ final class Store {
         // Remembered, so Pro owners don't see a banner flash while StoreKit answers.
         isPro = UserDefaults.standard.bool(forKey: Self.cacheKey)
         updates = Task { [weak self] in
-            for await result in Transaction.updates {
+            for await result in StoreKit.Transaction.updates {
                 await self?.handle(result)
             }
         }
@@ -62,7 +63,7 @@ final class Store {
     /// Reads what this Apple ID owns. Works offline from StoreKit's own cache.
     func refresh() async {
         var owned = false
-        for await result in Transaction.currentEntitlements {
+        for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let transaction) = result, transaction.productID == Self.proID, transaction.revocationDate == nil {
                 owned = true
             }
@@ -105,7 +106,7 @@ final class Store {
         if !isPro { message = "No Show Deck Pro purchase was found for this Apple ID." }
     }
 
-    private func handle(_ result: VerificationResult<Transaction>) async {
+    private func handle(_ result: VerificationResult<StoreKit.Transaction>) async {
         guard case .verified(let transaction) = result else { return }
         if transaction.productID == Self.proID {
             setPro(transaction.revocationDate == nil)
