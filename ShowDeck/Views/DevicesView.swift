@@ -18,7 +18,7 @@ struct DevicesView: View {
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(device.name).font(.headline)
-                        Text(device.kind.isDemo ? "Built in · works offline" : "\(device.kind.title) · \(device.config.host.isEmpty ? "no IP set" : device.config.host)")
+                        Text(device.kind.isDemo ? "Built in · works offline" : "\(device.kind.title) · \(device.config.host.isEmpty ? (device.kind.usesMIDIDevice ? "no MIDI device chosen" : "no IP set") : device.config.host)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -132,7 +132,9 @@ struct DeviceEditor: View {
         Form {
             Section {
                 TextField("Name", text: $config.name)
-                if !config.kind.isDemo {
+                if config.kind.usesMIDIDevice {
+                    MIDIDevicePicker(device: $config.host)
+                } else if !config.kind.isDemo {
                     LabeledContent("IP address") {
                         TextField("192.168.1.10", text: $config.host)
                             .multilineTextAlignment(.trailing)
@@ -203,6 +205,15 @@ struct DeviceEditor: View {
                     if config.kind == .etcEos {
                         Stepper("OSC user \(config.user)", value: $config.user, in: 0...99)
                     }
+                }
+            }
+            if config.kind == .wolfmix {
+                Section {
+                    Stepper("Faders \(config.count)", value: $config.count, in: 1...16)
+                } header: {
+                    Text("Faders")
+                } footer: {
+                    Text("Each fader sends its own CC, so the Wolfmix can map it to a dimmer, a group or a function.")
                 }
             }
             if config.kind == .artNet {

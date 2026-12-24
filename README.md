@@ -40,6 +40,7 @@ and builds the controls from what it says.
 | Lighting (the desktop console in nickskull03/lighting) | Its WebSocket API, ws://host:8080/ws | The ten faders of the page it's on, every sequence in the show, and the grand master | Go, Off, Flash, Blackout. Cue tools: Back, Pause, go to cue, set cue fade, store cue. Page, command line | Sequence names, levels, running and next cue, page, grand master, blackout, and its error messages |
 | ETC Eos family | OSC over TCP 3032 | An OSC fader bank | Fire, Stop, Go, Stop/Back, fader pages. Go to cue, set cue time, update cue, command line | Levels, names, active and pending cue |
 | Lights direct | Art-Net to a node's IP | One fader per DMX channel, plus a master | Blackout | (the app is the source) |
+| Wolfmix W1 (MK1–MK3), or any desk that learns MIDI | MIDI through a Bluetooth MIDI adapter in the Wolfmix's USB port (e.g. CME WIDI Uhost), a USB MIDI interface or network MIDI | Faders 1–16 (CC 1–16), Presets 1–16 (notes 60–75), Master (CC 20) and Speed (CC 21), on the MIDI channel you set | Flash per fader (notes 36–51), Blackout (note 80), Tap (note 81). You link each one with the Wolfmix's own MIDI mapping | Fader CCs the desk sends back |
 
 ### Demo consoles (offline)
 

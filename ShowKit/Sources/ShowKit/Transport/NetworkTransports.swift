@@ -13,8 +13,30 @@ public enum NetworkTransports {
             return TCPTransport(host: host, port: port)
         case let .webSocket(url):
             return WebSocketTransport(url: URL(string: url))
+        case let .midi(device):
+            #if canImport(CoreMIDI)
+            return MIDITransport(device: device)
+            #else
+            return UnavailableTransport(reason: "MIDI isn't available on this platform")
+            #endif
         }
     }
+}
+
+/// Stands in for a transport the platform lacks.
+@MainActor
+final class UnavailableTransport: Transport {
+    var onState: (TransportState) -> Void = { _ in }
+    var onReceive: (Data) -> Void = { _ in }
+    private let reason: String
+
+    init(reason: String) {
+        self.reason = reason
+    }
+
+    func open() { onState(.failed(reason)) }
+    func close() { onState(.idle) }
+    func send(_ data: Data) {}
 }
 
 /// UDP to one host and port. Network-framework work happens on a private

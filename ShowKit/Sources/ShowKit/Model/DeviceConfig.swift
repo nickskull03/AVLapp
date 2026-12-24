@@ -53,6 +53,7 @@ public struct DeviceConfig: Codable, Identifiable, Equatable, Sendable {
         case .chamsysMagicQ: firstNumber = 1; count = 10
         case .etcEos: firstNumber = 1; count = 10
         case .artNet: firstNumber = 1; count = 24
+        case .wolfmix: firstNumber = 1; count = 8
         default: firstNumber = 1; count = 0
         }
         faderRange = 100

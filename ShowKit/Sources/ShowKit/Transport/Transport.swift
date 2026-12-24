@@ -11,6 +11,10 @@ public enum TransportSpec: Equatable, Sendable {
     /// A WebSocket, e.g. "ws://10.0.0.5:8080/ws". One `onReceive` per message;
     /// `send` sends text messages.
     case webSocket(url: String)
+    /// MIDI to and from the device with this name: Bluetooth MIDI once paired,
+    /// a USB MIDI interface or a network MIDI session. One `send` is whole
+    /// messages; one `onReceive` is one packet.
+    case midi(device: String)
 }
 
 public enum TransportState: Equatable, Sendable {

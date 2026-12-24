@@ -19,6 +19,8 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case etcEos
     case lightingConsole
     case artNet
+    /// Wolfmix W1 (or any desk that learns MIDI), through a Bluetooth MIDI adapter.
+    case wolfmix
     // Built in, for trying the app without a network
     case demoAudio
     case demoLighting
@@ -40,6 +42,7 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .etcEos: return "ETC Eos family"
         case .lightingConsole: return "Lighting (desktop console)"
         case .artNet: return "Lights direct (Art-Net DMX)"
+        case .wolfmix: return "Wolfmix W1 (Bluetooth MIDI)"
         case .demoAudio: return "Demo mixer (offline)"
         case .demoLighting: return "Demo lighting console (offline)"
         }
@@ -60,6 +63,7 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .etcEos: return "Eos"
         case .lightingConsole: return "Lighting"
         case .artNet: return "DMX"
+        case .wolfmix: return "Wolfmix"
         case .demoAudio: return "Demo mixer"
         case .demoLighting: return "Demo lights"
         }
@@ -69,7 +73,7 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .behringerX32, .behringerXAir, .behringerWing, .allenHeathSQ, .allenHeathQu, .allenHeathQuClassic, .allenHeathDLive, .yamahaRCP, .demoAudio:
             return .audio
-        case .grandMA3, .chamsysMagicQ, .etcEos, .lightingConsole, .artNet, .demoLighting: return .lighting
+        case .grandMA3, .chamsysMagicQ, .etcEos, .lightingConsole, .artNet, .wolfmix, .demoLighting: return .lighting
         }
     }
 
@@ -86,6 +90,7 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .etcEos: return 3032
         case .lightingConsole: return 8080
         case .artNet: return 6454
+        case .wolfmix: return 0
         case .demoAudio, .demoLighting: return 0
         }
     }
@@ -120,7 +125,13 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     public var usesMIDIChannel: Bool {
-        self == .allenHeathSQ || self == .allenHeathQu || self == .allenHeathQuClassic || self == .allenHeathDLive
+        self == .allenHeathSQ || self == .allenHeathQu || self == .allenHeathQuClassic || self == .allenHeathDLive || self == .wolfmix
+    }
+
+    /// Reached over MIDI (Bluetooth, USB or network MIDI), not an IP address.
+    /// `DeviceConfig.host` holds the MIDI device's name.
+    public var usesMIDIDevice: Bool {
+        self == .wolfmix
     }
 
     /// Executors/playbacks/faders shown as a numbered range.
@@ -213,6 +224,14 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
             return [
                 "Nothing to set up: this console lives inside the app, so you can try everything with no network.",
                 "Ten sequences with cues: Go steps through them, Flash and Off work, and the key panel takes commands."
+            ]
+        case .wolfmix:
+            return [
+                "The Wolfmix has no network remote, so the app is its MIDI controller: plug a Bluetooth MIDI adapter (such as CME WIDI Uhost) into the Wolfmix's USB port and switch the Wolfmix on.",
+                "Tap Pair Bluetooth MIDI, connect the adapter, then choose it as the MIDI device.",
+                "On the Wolfmix, link each control with its MIDI mapping: start mapping the dimmer, preset or function, then move that fader or press that button in the app.",
+                "The app sends on the MIDI channel above: Faders 1–16 = CC 1–16, Master = CC 20, Speed = CC 21, Flash 1–16 = notes 36–51, Presets 1–16 = notes 60–75, Blackout = note 80, Tap = note 81.",
+                "Also works with any lighting desk that learns MIDI, through the same adapter, a USB MIDI interface or a network MIDI session."
             ]
         case .artNet:
             return [
