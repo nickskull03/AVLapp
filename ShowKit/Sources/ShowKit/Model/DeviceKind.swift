@@ -119,6 +119,14 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Offered in the app's Add device menu. Wolfmix is hidden until it has
+    /// been tried with a Bluetooth MIDI dongle; to bring it back, return true
+    /// for it and restore INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription in
+    /// the Xcode project (see docs/wolfmix.md).
+    public var isOffered: Bool {
+        self != .wolfmix
+    }
+
     /// Lives inside the app: no IP, no network, nothing to set up.
     public var isDemo: Bool {
         self == .demoAudio || self == .demoLighting

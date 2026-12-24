@@ -66,14 +66,14 @@ struct DevicesView: View {
                 Menu {
                     if mode.allows(.audio) {
                         Section("Sound") {
-                            ForEach(DeviceKind.allCases.filter { $0.domain == .audio && !$0.isDemo }) { kind in
+                            ForEach(DeviceKind.allCases.filter { $0.domain == .audio && !$0.isDemo && $0.isOffered }) { kind in
                                 Button(kind.title) { editing = DeviceConfig(kind: kind) }
                             }
                         }
                     }
                     if mode.allows(.lighting) {
                         Section("Lights") {
-                            ForEach(DeviceKind.allCases.filter { $0.domain == .lighting && !$0.isDemo }) { kind in
+                            ForEach(DeviceKind.allCases.filter { $0.domain == .lighting && !$0.isDemo && $0.isOffered }) { kind in
                                 Button(kind.title) { editing = DeviceConfig(kind: kind) }
                             }
                         }

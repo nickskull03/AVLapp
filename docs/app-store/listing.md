@@ -48,7 +48,6 @@ SOUND
 
 LIGHTS
 • grandMA3, ETC Eos family, ChamSys MagicQ
-• Wolfmix W1, as a Bluetooth MIDI controller (with a Bluetooth MIDI adapter)
 • Direct Art-Net DMX when there's no lighting console at all
 • Executors and playbacks as strips, with Go, Flash and Off
 • A full key panel for each console, with the command line on screen
