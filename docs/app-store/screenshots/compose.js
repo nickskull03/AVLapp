@@ -1,22 +1,27 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const [src, out] = [process.argv[2], process.argv[3]];
+// Sources are file names in the folder given as the first argument (.png, .jpg or .webp).
 const shots = [
   // iPad 13" landscape 2752x2064
-  { f: '10', o: 'ipad-1-lights-and-sound.png', w: 2752, h: 2064, t: 'Lights and sound.<br>One remote.', s: 'Your mixer and your lighting console, side by side.' },
-  { f: '8',  o: 'ipad-2-key-panel.png',        w: 2752, h: 2064, t: 'Every key on your console.', s: 'Command line, number pad and playback keys for grandMA3, Eos, MagicQ.' },
-  { f: '9',  o: 'ipad-3-eq.png',               w: 2752, h: 2064, t: 'Drag the EQ.', s: 'Move bands on the curve with your finger. Pinch for width.' },
-  { f: '11', o: 'ipad-4-layouts.png',          w: 2752, h: 2064, t: 'One pane or two.', s: 'Side by side, stacked, or whatever fits the screen.' },
-  { f: '12', o: 'ipad-5-devices.png',          w: 2752, h: 2064, t: 'Add a console. Go.', s: 'Behringer, Allen &amp; Heath, Yamaha, grandMA3, Eos, MagicQ and Art-Net.' },
+  { f: 'IMG_0230.png', o: 'ipad-1-lights-and-sound.png', w: 2752, h: 2064, t: 'Lights and sound.<br>One remote.', s: 'Your lighting console and your mixer, side by side.' },
+  { f: 'IMG_0227.png', o: 'ipad-2-mixer.png',            w: 2752, h: 2064, t: 'The mixer, in your hands.', s: 'Faders, mutes, gain and live meters, read straight from the desk.' },
+  { f: 'IMG_0228.png', o: 'ipad-3-playbacks.png',        w: 2752, h: 2064, t: 'Every playback, one swipe away.', s: 'Go, Flash and Off for grandMA3, Eos and MagicQ executors.' },
+  { f: 'IMG_0229.png', o: 'ipad-4-key-panel.png',        w: 2752, h: 2064, t: 'Every key on your console.', s: 'Command line, number pad and playback keys.' },
+  { f: '9',  o: 'ipad-5-eq.png',                         w: 2752, h: 2064, t: 'Drag the EQ.', s: 'Move bands on the curve with your finger. Pinch for width.' },
+  { f: '12', o: 'ipad-6-devices.png',                    w: 2752, h: 2064, t: 'Add a console. Go.', s: 'Behringer, Allen &amp; Heath, Yamaha, grandMA3, Eos, MagicQ and Art-Net.' },
   // iPhone 6.9" portrait 1320x2868
-  { f: '7',  o: 'iphone-1-faders.png',         w: 1320, h: 2868, t: 'The desk,<br>in your pocket.', s: 'Faders, mutes and scenes for your mixer.' },
+  { f: '7',  o: 'iphone-1-faders.png',                   w: 1320, h: 2868, t: 'The desk,<br>in your pocket.', s: 'Faders, mutes and scenes for your mixer.' },
 ];
+const only = process.argv[4] ? process.argv[4].split(',') : null;
 (async () => {
   const browser = await chromium.launch();
-  for (const x of shots) {
+  for (const x of shots.filter(x => !only || only.includes(x.o))) {
     const page = await browser.newPage({ viewport: { width: x.w, height: x.h }, deviceScaleFactor: 1 });
     const portrait = x.h > x.w;
-    const img = 'data:image/webp;base64,' + require('fs').readFileSync(path.join(src, x.f + '.webp')).toString('base64');
+    const file = /\.\w+$/.test(x.f) ? x.f : x.f + '.webp';
+    const type = file.endsWith('.png') ? 'png' : file.endsWith('.webp') ? 'webp' : 'jpeg';
+    const img = `data:image/${type};base64,` + require('fs').readFileSync(path.join(src, file)).toString('base64');
     const html = `<!doctype html><html><head>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;800&display=block" rel="stylesheet">
 <style>
