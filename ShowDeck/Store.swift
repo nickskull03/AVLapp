@@ -60,7 +60,7 @@ final class Store {
                 : nil
         } catch {
             product = nil
-            productError = "The App Store isn't answering. Check the connection and try again."
+            productError = "The App Store isn't answering (\(error.localizedDescription)). Check the connection and try again."
         }
     }
 
