@@ -227,7 +227,7 @@ public enum DeviceKind: String, Codable, CaseIterable, Identifiable, Sendable {
             ]
         case .wolfmix:
             return [
-                "The Wolfmix has no network remote, so the app is its MIDI controller: plug a Bluetooth MIDI adapter (such as CME WIDI Uhost) into the Wolfmix's USB port and switch the Wolfmix on.",
+                "The Wolfmix has no network remote, so the app is its MIDI controller: plug a Bluetooth MIDI dongle of the kind made for computers (such as CME WIDI Bud Pro) into the Wolfmix's USB port and switch the Wolfmix on. A "USB host" adapter (such as WIDI Uhost) won't work: the Wolfmix's port is already the host.",
                 "Tap Pair Bluetooth MIDI, connect the adapter, then choose it as the MIDI device.",
                 "On the Wolfmix, link each control with its MIDI mapping: start mapping the dimmer, preset or function, then move that fader or press that button in the app.",
                 "The app sends on the MIDI channel above: Faders 1–16 = CC 1–16, Master = CC 20, Speed = CC 21, Flash 1–16 = notes 36–51, Presets 1–16 = notes 60–75, Blackout = note 80, Tap = note 81.",

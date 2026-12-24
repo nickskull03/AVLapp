@@ -5,7 +5,7 @@ import XCTest
 final class WolfmixTests: XCTestCase {
     private func make(channel: Int = 1, count: Int = 8) -> (ConsoleDriver, FakeNetwork, SinkRecorder) {
         let net = FakeNetwork()
-        let driver = Drivers.make(config(.wolfmix) { $0.host = "WIDI Uhost"; $0.midiChannel = channel; $0.count = count }, transport: net.factory)
+        let driver = Drivers.make(config(.wolfmix) { $0.host = "WIDI Bud Pro"; $0.midiChannel = channel; $0.count = count }, transport: net.factory)
         return (driver, net, SinkRecorder(driver))
     }
 
@@ -19,7 +19,7 @@ final class WolfmixTests: XCTestCase {
         XCTAssertEqual(driver.groups[0].strips.count, 8)
         XCTAssertEqual(driver.groups[1].strips.count, 16)
         driver.start()
-        XCTAssertEqual(net.last.spec, .midi(device: "WIDI Uhost"))
+        XCTAssertEqual(net.last.spec, .midi(device: "WIDI Bud Pro"))
         net.last.becomeReady()
         XCTAssertEqual(sink.states.last, .sending)
         XCTAssertTrue(sink.synced)

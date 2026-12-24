@@ -3,7 +3,7 @@ import Foundation
 /// Wolfmix W1 (MK1–MK3), and any lighting desk that learns MIDI, as a MIDI
 /// controller. The Wolfmix has no network remote: it takes MIDI from a
 /// controller plugged into its USB port. A Bluetooth MIDI adapter in that port
-/// (e.g. CME WIDI Uhost) lets the iPad be that controller.
+/// (e.g. CME WIDI Bud Pro) lets the iPad be that controller.
 ///
 /// The app sends a fixed map, and the user links each control to what it
 /// should do with the Wolfmix's own MIDI mapping:
