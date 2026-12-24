@@ -55,10 +55,17 @@ final class Store {
     func loadProduct() async {
         do {
             product = try await Product.products(for: [Self.proID]).first
+            productError = product == nil
+                ? "Show Deck Pro isn't on sale yet (the App Store doesn't know \(Self.proID)). Try again later."
+                : nil
         } catch {
             product = nil
+            productError = "The App Store isn't answering. Check the connection and try again."
         }
     }
+
+    /// Why `product` is nil, after the last `loadProduct`.
+    private var productError: String?
 
     /// Reads what this Apple ID owns. Works offline from StoreKit's own cache.
     func refresh() async {
@@ -75,7 +82,7 @@ final class Store {
         message = nil
         if product == nil { await loadProduct() }
         guard let product else {
-            message = "The App Store isn't answering. Check the connection and try again."
+            message = productError ?? "The App Store isn't answering. Check the connection and try again."
             return
         }
         isPurchasing = true
