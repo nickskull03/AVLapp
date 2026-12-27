@@ -1,4 +1,4 @@
--- Show Deck feedback for grandMA3 (plugin version 1.3)
+-- Show Deck feedback for grandMA3 (plugin version 1.4)
 --
 -- Sends what Show Deck can't otherwise know to the app over OSC: executor
 -- names, fader positions, running states, current and next cue, and the page
@@ -27,7 +27,7 @@ local ROWS = {1, 2, 3, 4}   -- 1xx (under the fader), 2xx (fader), 3xx and 4xx (
 local INTERVAL = 0.25       -- seconds between checks
 local RESEND = 20           -- resend everything every this many checks
 
-local VERSION = "1.3"
+local VERSION = "1.4"
 local line = OSC_LINE
 
 local running = false
@@ -116,10 +116,10 @@ local function poll(pageNumber, exec)
   local fader = executor and safe(function() return executor:GetFader({}) end)
   if type(fader) == "number" then send(base .. "Fader" .. exec, "i", math.floor(fader + 0.5)) end
 
-  local active = object and safe(function() return object:HasActivePlayback() end)
-  send(base .. "Active" .. exec, "i", active and 1 or 0)
-
+  -- Running = the sequence has a current cue. (HasActivePlayback floods the
+  -- System Monitor with warnings on 2.x, so it isn't used.)
   local current, nextLabel = cues(object)
+  send(base .. "Active" .. exec, "i", current ~= "-" and 1 or 0)
   send(base .. "Cue" .. exec, "s", current)
   send(base .. "NextCue" .. exec, "s", nextLabel)
 end
