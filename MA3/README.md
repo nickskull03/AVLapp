@@ -4,7 +4,7 @@ Show Deck controls a grandMA3 over plain OSC, which needs nothing installed.
 OSC alone can't tell the app executor names, which cue is running, or which
 page the desk is on. This small Lua plugin sends those to the app.
 
-Written for **grandMA3 2.5**.
+Written for **grandMA3 2.5** (plugin version 1.2).
 
 ## The files
 
@@ -26,15 +26,21 @@ subfolder.
 
 Create any folders that don't exist yet. For a console, plug the stick in.
 
-**2. Import it** by typing this on the command line, using an empty plugin
-slot number (here 1):
+**2. Import it** into an empty slot of the Plugins pool. Either:
 
-```
-Import Plugin Library "ShowDeck" At Plugin 1 /nc
-```
+- **On screen:** open a **Plugins** pool window, press **Edit** and tap an
+  empty slot (or long-press it), then tap **Import** at the bottom of the
+  editor and choose **ShowDeck** from the list. If the list is empty, the
+  files aren't directly in `datapools/plugins`.
+- **Or type** (slot 1 here):
 
-A plain `Import` makes an **empty** plugin. It has to be the `Plugin Library`
-form above. The plugin is saved in your show from then on.
+  ```
+  Import Plugin 1 /File "ShowDeck.xml"
+  ```
+
+Edit the new plugin: it should contain one Lua component called ShowDeck. If
+it's empty, delete it and import again; the files weren't found. The plugin
+is saved in your show from then on.
 
 ## Set up OSC
 
@@ -53,14 +59,29 @@ port 8000 too. In the app's grandMA3 device settings, **Feedback port** must be
 **8000**, the same as the line's port. Devices added before this fix have 8001
 there; change it to 8000.
 
+## Test OSC before running the plugin
+
+With the app connected and showing page 1, type on MA's command line:
+
+```
+SendOSC 1 "/Page1/Name201,s,Hello"
+```
+
+Column 1 in the app should be renamed **Hello**. If it isn't, MA can't reach
+the iPad and the plugin won't either: check the line's Destination IP, Send,
+Enable Output, the app's Feedback port (8000), and the computer's firewall if
+MA runs on onPC.
+
 ## Run
 
 ```
 Call Plugin 1
 ```
 
-or tap it in the Plugins pool. The command line says "Show Deck feedback
-running". Run it again to stop it ("stopped").
+or tap it in the Plugins pool. The command line says "Show Deck: running",
+then "Show Deck: sent N messages on OSC line 1". Run it again to stop it. If
+anything goes wrong it prints "Show Deck: stopped by an error: ..." instead of
+failing silently: send that line along.
 
 While it runs, the app shows on each column:
 
@@ -90,9 +111,11 @@ newly connected iPad catches up.
 
 ## If it doesn't work
 
-- **The plugin is empty after importing:** use `Import Plugin Library …` as
-  above, and check both files are directly in `datapools/plugins`.
-- **"Show Deck feedback running" appears but the app shows nothing:** check
+- **The plugin is empty after importing, or Import lists nothing:** check
+  both files are directly in `datapools/plugins` (not in a subfolder, and not
+  renamed to `ShowDeck.xml.txt` by the computer).
+- **"Show Deck: running" appears but the app shows nothing:** do the
+  SendOSC test above, then check
   the app's Feedback port matches the OSC line's port (8000), the line's Send
   is on, its Destination IP is the iPad's, and Enable Output is on.
 - **Names show but no cues:** tell us your exact MA version. The plugin reads
@@ -104,4 +127,5 @@ Built against grandMA3 2.5.1's Lua API and object properties (as published
 with the [grandma-devkit](https://github.com/badasslighting/grandma-devkit)
 VS Code extension, which was checked on onPC 2.5.1.0), and the approach of
 [MA3_OSC_FEEDBACK](https://github.com/ArtGateOne/MA3_OSC_FEEDBACK). Tested
-against a simulated console; not yet on a real one.
+against a simulated console (Lua 5.5, mocked MA functions); not yet on a
+real one.

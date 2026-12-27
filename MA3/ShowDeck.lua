@@ -1,40 +1,48 @@
--- Show Deck feedback for grandMA3
+-- Show Deck feedback for grandMA3 (plugin version 1.2)
 --
 -- Sends what Show Deck can't otherwise know to the app over OSC: executor
 -- names, fader positions, running states, current and next cue, and the page
--- the desk is on. Runs until you run it again (it toggles).
+-- the desk is on. Run it once to start, again to stop.
 --
--- Uses OSC line OSC_LINE in Menu › In & Out › OSC, which must have Send on and
--- point at the iPad: its prefix is added to everything sent.
+-- Uses OSC line OSC_LINE in Menu > In & Out > OSC. That line needs Send on,
+-- Enable Output on, and its Destination IP set to the iPad.
 --
--- Messages (after the prefix):
+-- Messages (MA adds the line's prefix in front):
 --   /Page<p>/Name<exec>    ,s  name of the object on the executor ("-" if none)
---   /Page<p>/Fader<exec>   ,i  fader or knob position, 0–100
+--   /Page<p>/Fader<exec>   ,i  fader or knob position, 0-100
 --   /Page<p>/Active<exec>  ,i  1 while its playback runs
 --   /Page<p>/Cue<exec>     ,s  current cue: number and name
 --   /Page<p>/NextCue<exec> ,s  next cue
 --   /CurrentPage           ,i  the page the desk is on
 --
--- Written for grandMA3 2.5 (checked against the 2.5.1 Lua API and object
--- properties). Based on the approach of MA3_OSC_FEEDBACK by ArtGateOne and
--- Andreas from the MA forum. Every lookup is guarded, so anything a software
--- version lacks just isn't sent.
+-- Written for grandMA3 2.x. Every lookup is guarded, so anything a software
+-- version lacks is simply not sent, and errors are printed on the command
+-- line instead of stopping silently. Based on the approach of
+-- MA3_OSC_FEEDBACK by ArtGateOne.
 
 local OSC_LINE = 1          -- which OSC line to send with
-local COLUMNS = 15          -- executors x01–x15
+local COLUMNS = 15          -- executors x01-x15
 local ROWS = {1, 2, 3, 4}   -- 1xx (under the fader), 2xx (fader), 3xx and 4xx (knobs)
 local INTERVAL = 0.25       -- seconds between checks
-local RESEND = 20           -- also resend everything every this many checks
+local RESEND = 20           -- resend everything every this many checks
 
-local Cmd, GetExecutor, ipairs, pcall, tostring, tonumber, mfloor = Cmd, GetExecutor, ipairs, pcall, tostring, tonumber, math.floor
+local VERSION = "1.2"
 
 local running = false
 local sent = {}
+local count = 0
+
+local function say(text)
+  Printf("Show Deck: " .. text)
+end
 
 -- Commas and quotes would break the SendOSC command; spaces are fine.
 local function clean(text)
   text = tostring(text or "")
-  text = text:gsub('[,"]', ' '):gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
+  text = text:gsub('[,";]', ' ')
+  text = text:gsub('%s+', ' ')
+  text = text:gsub('^ ', '')
+  text = text:gsub(' $', '')
   if text == "" then return "-" end
   return text
 end
@@ -43,6 +51,7 @@ local function send(address, kind, value)
   local text = tostring(value)
   if sent[address] == text then return end
   sent[address] = text
+  count = count + 1
   Cmd(string.format('SendOSC %d "%s,%s,%s"', OSC_LINE, address, kind, text))
 end
 
@@ -52,7 +61,7 @@ local function safe(f, ...)
   return nil
 end
 
--- A property by name (2.5: handle:Get("Name")), falling back to field access.
+-- A property by name, trying handle:Get("Name") first, then field access.
 local function prop(handle, name)
   if not handle then return nil end
   local value = safe(function() return handle:Get(name) end)
@@ -62,7 +71,9 @@ end
 
 local function currentPage()
   local page = safe(CurrentExecPage)
-  return tonumber(prop(page, "No")) or 1
+  local number = tonumber(prop(page, "No"))
+  if number == nil then number = tonumber(prop(page, "Index")) end
+  return number or 1
 end
 
 -- "3 Verse": a cue's number, then its name if it isn't just "Cue 3".
@@ -74,8 +85,7 @@ local function label(number, name)
   return clean(number .. " " .. name)
 end
 
--- Current and next cue of a sequence. 2.5 sequences carry CueNo, CueName and
--- CurrentCue; the next cue is the one after CurrentCue among its children.
+-- Current and next cue of a sequence.
 local function cues(sequence)
   if not sequence then return "-", "-" end
   local cueNo = prop(sequence, "CueNo")
@@ -102,7 +112,7 @@ local function poll(pageNumber, exec)
   send(base .. "Name" .. exec, "s", clean(prop(object, "Name")))
 
   local fader = executor and safe(function() return executor:GetFader({}) end)
-  if fader then send(base .. "Fader" .. exec, "i", mfloor(fader + 0.5)) end
+  if type(fader) == "number" then send(base .. "Fader" .. exec, "i", math.floor(fader + 0.5)) end
 
   local active = object and safe(function() return object:HasActivePlayback() end)
   send(base .. "Active" .. exec, "i", active and 1 or 0)
@@ -112,15 +122,30 @@ local function poll(pageNumber, exec)
   send(base .. "NextCue" .. exec, "s", nextLabel)
 end
 
+local function check()
+  local pageNumber = currentPage()
+  send("/CurrentPage", "i", pageNumber)
+  for _, row in ipairs(ROWS) do
+    for column = 1, COLUMNS do
+      poll(pageNumber, row * 100 + column)
+    end
+  end
+  return pageNumber
+end
+
 local function mainloop()
   local checks = 0
+  local first = true
   while running do
-    local pageNumber = currentPage()
-    send("/CurrentPage", "i", pageNumber)
-    for _, row in ipairs(ROWS) do
-      for column = 1, COLUMNS do
-        poll(pageNumber, row * 100 + column)
-      end
+    local ok, result = pcall(check)
+    if not ok then
+      say("stopped by an error: " .. tostring(result))
+      running = false
+      return
+    end
+    if first then
+      first = false
+      say(string.format("sent %d messages on OSC line %d (page %d). If the app shows nothing, check that line's Destination IP, Send and Enable Output.", count, OSC_LINE, result))
     end
     checks = checks + 1
     if checks >= RESEND then
@@ -131,16 +156,17 @@ local function mainloop()
   end
 end
 
-local function toggle(displayHandle)
+local function toggle(displayHandle, argument)
   if running then
     running = false
-    Printf("Show Deck feedback stopped")
-  else
-    running = true
-    sent = {}
-    Printf("Show Deck feedback running")
-    mainloop()
+    say("stopped")
+    return
   end
+  running = true
+  sent = {}
+  count = 0
+  say("running (plugin " .. VERSION .. "). Run the plugin again to stop.")
+  mainloop()
 end
 
 local function cleanup()
