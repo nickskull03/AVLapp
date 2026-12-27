@@ -1,4 +1,4 @@
--- Show Deck feedback for grandMA3 (plugin version 1.4)
+-- Show Deck feedback for grandMA3 (plugin version 1.5)
 --
 -- Sends what Show Deck can't otherwise know to the app over OSC: executor
 -- names, fader positions, running states, current and next cue, and the page
@@ -27,12 +27,13 @@ local ROWS = {1, 2, 3, 4}   -- 1xx (under the fader), 2xx (fader), 3xx and 4xx (
 local INTERVAL = 0.25       -- seconds between checks
 local RESEND = 20           -- resend everything every this many checks
 
-local VERSION = "1.4"
+local VERSION = "1.5"
 local line = OSC_LINE
 
 local running = false
 local sent = {}
 local count = 0
+local failures = 0
 
 local function say(text)
   Printf("Show Deck: " .. text)
@@ -54,7 +55,11 @@ local function send(address, kind, value)
   if sent[address] == text then return end
   sent[address] = text
   count = count + 1
-  Cmd(string.format('SendOSC %d "%s,%s,%s"', line, address, kind, text))
+  local result = Cmd(string.format('SendOSC %d "%s,%s,%s"', line, address, kind, text))
+  if type(result) == "string" and result ~= "" and result:lower() ~= "ok" then
+    failures = failures + 1
+    if failures == 1 then say("MA refused " .. address .. ": " .. result) end
+  end
 end
 
 local function safe(f, ...)
@@ -108,8 +113,15 @@ end
 
 local function poll(pageNumber, exec)
   local executor = safe(GetExecutor, exec)
-  local object = prop(executor, "Object")
   local base = string.format("/Page%d/", pageNumber)
+  -- Executors this console doesn't have (or that are empty) are skipped: MA
+  -- refuses SendOSC for them. One that just became empty is cleared once.
+  if not executor then
+    local nameAddress = base .. "Name" .. exec
+    if sent[nameAddress] and sent[nameAddress] ~= "-" then send(nameAddress, "s", "-") end
+    return
+  end
+  local object = prop(executor, "Object")
 
   send(base .. "Name" .. exec, "s", clean(prop(object, "Name")))
 
@@ -168,6 +180,7 @@ local function toggle(displayHandle, argument)
   running = true
   sent = {}
   count = 0
+  failures = 0
   say(string.format("running on OSC line %d (plugin %s). Run the plugin again to stop.", line, VERSION))
   mainloop()
 end
