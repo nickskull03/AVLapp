@@ -4,7 +4,7 @@ Show Deck controls a grandMA3 over plain OSC, which needs nothing installed.
 OSC alone can't tell the app executor names, which cue is running, or which
 page the desk is on. This small Lua plugin sends those to the app.
 
-Written for **grandMA3 2.5** (plugin version 1.2).
+Written for **grandMA3 2.5** (plugin version 1.3).
 
 ## The files
 
@@ -76,6 +76,13 @@ MA runs on onPC.
 
 ```
 Call Plugin 1
+```
+
+That sends on OSC line 1. If Show Deck's line is another number (check the
+**No** column in the OSC window), name it in quotes, e.g. for line 2:
+
+```
+Call Plugin 1 "2"
 ```
 
 or tap it in the Plugins pool. The command line says "Show Deck: running",

@@ -1,10 +1,11 @@
--- Show Deck feedback for grandMA3 (plugin version 1.2)
+-- Show Deck feedback for grandMA3 (plugin version 1.3)
 --
 -- Sends what Show Deck can't otherwise know to the app over OSC: executor
 -- names, fader positions, running states, current and next cue, and the page
 -- the desk is on. Run it once to start, again to stop.
 --
--- Uses OSC line OSC_LINE in Menu > In & Out > OSC. That line needs Send on,
+-- Uses OSC line OSC_LINE in Menu > In & Out > OSC (or the line you name when
+-- calling it: Call Plugin 1 "2" uses line 2). That line needs Send on,
 -- Enable Output on, and its Destination IP set to the iPad.
 --
 -- Messages (MA adds the line's prefix in front):
@@ -20,13 +21,14 @@
 -- line instead of stopping silently. Based on the approach of
 -- MA3_OSC_FEEDBACK by ArtGateOne.
 
-local OSC_LINE = 1          -- which OSC line to send with
+local OSC_LINE = 1          -- which OSC line to send with (Call Plugin 1 "2" overrides it)
 local COLUMNS = 15          -- executors x01-x15
 local ROWS = {1, 2, 3, 4}   -- 1xx (under the fader), 2xx (fader), 3xx and 4xx (knobs)
 local INTERVAL = 0.25       -- seconds between checks
 local RESEND = 20           -- resend everything every this many checks
 
-local VERSION = "1.2"
+local VERSION = "1.3"
+local line = OSC_LINE
 
 local running = false
 local sent = {}
@@ -52,7 +54,7 @@ local function send(address, kind, value)
   if sent[address] == text then return end
   sent[address] = text
   count = count + 1
-  Cmd(string.format('SendOSC %d "%s,%s,%s"', OSC_LINE, address, kind, text))
+  Cmd(string.format('SendOSC %d "%s,%s,%s"', line, address, kind, text))
 end
 
 local function safe(f, ...)
@@ -145,7 +147,7 @@ local function mainloop()
     end
     if first then
       first = false
-      say(string.format("sent %d messages on OSC line %d (page %d). If the app shows nothing, check that line's Destination IP, Send and Enable Output.", count, OSC_LINE, result))
+      say(string.format("sent %d messages on OSC line %d (page %d). If the app shows nothing, check that line's Destination IP, Send and Enable Output.", count, line, result))
     end
     checks = checks + 1
     if checks >= RESEND then
@@ -162,10 +164,11 @@ local function toggle(displayHandle, argument)
     say("stopped")
     return
   end
+  line = tonumber(argument) or OSC_LINE
   running = true
   sent = {}
   count = 0
-  say("running (plugin " .. VERSION .. "). Run the plugin again to stop.")
+  say(string.format("running on OSC line %d (plugin %s). Run the plugin again to stop.", line, VERSION))
   mainloop()
 end
 
